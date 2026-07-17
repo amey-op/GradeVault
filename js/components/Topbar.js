@@ -89,7 +89,7 @@ const TopbarProfile = () => {
                 </>
             )}
 
-            {showUsernameModal && (
+            {showUsernameModal && ReactDOM.createPortal(
                 <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
                     <div className="glass-panel w-full max-w-sm rounded-xl p-6 border border-gray-700 shadow-2xl">
                         <h2 className="text-xl font-bold mb-4 text-white">Change Username</h2>
@@ -104,10 +104,11 @@ const TopbarProfile = () => {
                             </div>
                         </form>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
-            {showPasswordModal && (
+            {showPasswordModal && ReactDOM.createPortal(
                 <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
                     <div className="glass-panel w-full max-w-sm rounded-xl p-6 border border-gray-700 shadow-2xl">
                         <h2 className="text-xl font-bold mb-4 text-white">Change Password</h2>
@@ -126,7 +127,8 @@ const TopbarProfile = () => {
                             </div>
                         </form>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
             
             <div className="z-[70] relative"><ConfirmModal {...modalConfig} onCancel={() => setModalConfig(prev => ({ ...prev, open: false }))} /></div>
