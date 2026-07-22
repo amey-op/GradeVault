@@ -205,8 +205,8 @@ const CourseView = () => {
                         <div className="flex items-center text-gray-500 text-sm">
                             <input 
                                 type="number" 
-                                min="1" max="6" 
-                                className="bg-transparent text-gray-500 w-8 outline-none border border-transparent focus:border-gray-600 hover:bg-gray-800 rounded px-1 text-center transition-colors" 
+                                min="0" max="10" step="0.5" 
+                                className="bg-transparent text-gray-500 w-12 outline-none border border-transparent focus:border-gray-600 hover:bg-gray-800 rounded px-1 text-center transition-colors" 
                                 value={courseFormData.credits} 
                                 onChange={e => handleCourseChange('credits', e.target.value)} 
                                 onBlur={handleCourseBlur}
