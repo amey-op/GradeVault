@@ -27,11 +27,16 @@ const SemesterView = () => {
 
     const handleAddCourse = async (e) => {
         e.preventDefault();
-        const payload = { ...newCourse, credits: parseInt(newCourse.credits) };
-        await api.createCourse(sem.id, payload);
-        setShowAddCourse(false);
-        setNewCourse({ course_name: '', course_code: '', credits: '', grade: '' });
-        await loadData();
+        if (!newCourse.course_name || !newCourse.course_code || !newCourse.credits) return;
+        const payload = { ...newCourse, credits: parseFloat(newCourse.credits) };
+        try {
+            await api.createCourse(sem.id, payload);
+            setShowAddCourse(false);
+            setNewCourse({ course_name: '', course_code: '', credits: '', grade: '' });
+            await loadData();
+        } catch (err) {
+            console.error(err);
+        }
     };
 
     const handleDeleteSem = () => {
@@ -85,9 +90,9 @@ const SemesterView = () => {
                             <label className="text-xs text-gray-400">Course Name</label>
                             <input required type="text" placeholder="Intro to Computer Science" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.course_name} onChange={e => setNewCourse({...newCourse, course_name: e.target.value})} />
                         </div>
-                        <div className="space-y-1">
+                        <div className="col-span-2">
                             <label className="text-xs text-gray-400">Credits</label>
-                            <input required type="number" min="1" max="6" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.credits} onChange={e => setNewCourse({...newCourse, credits: e.target.value})} />
+                            <input required type="number" min="0" max="10" step="0.5" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.credits} onChange={e => setNewCourse({...newCourse, credits: e.target.value})} />
                         </div>
                         <div className="space-y-1">
                             <label className="text-xs text-gray-400">Grade (Optional)</label>

@@ -14,7 +14,7 @@ const api = {
         const payload = {
             course_name: data.course_name,
             course_code: data.course_code,
-            credits: parseInt(data.credits, 10),
+            credits: parseFloat(data.credits),
             grade: data.grade
         };
         return supabase.from('courses').update(payload).eq('id', id);

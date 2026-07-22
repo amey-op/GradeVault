@@ -150,7 +150,8 @@ const Home = () => {
                                 await api.createCourse(semId, {
                                     course_name: c.course_name,
                                     course_code: c.course_code,
-                                    credits: parseInt(c.credits) || 0
+                                    credits: parseFloat(c.credits) || 0,
+                                    grade: c.grade
                                 });
                             }
                         }
