@@ -1,1 +1,0 @@
-const DataContext = createContext(null);

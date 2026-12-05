@@ -1,5 +1,13 @@
+import { useState, useContext } from 'react';
+import { Link } from 'react-router-dom';
+import { DataContext } from '../context';
+import { api } from '../api';
+import Icons from './Icons';
+import ConfirmModal from './ConfirmModal';
+import { addSemester } from '../state';
+
 const Sidebar = ({ isOpen }) => {
-    const { semesters, loadData } = useContext(DataContext);
+    const { semesters, loadData, updateSemesters } = useContext(DataContext);
     const [newSemName, setNewSemName] = useState("");
     const [showAddSem, setShowAddSem] = useState(false);
     const [modalConfig, setModalConfig] = useState({ open: false, title: '', message: '', onConfirm: null, isAlert: false });
@@ -9,7 +17,10 @@ const Sidebar = ({ isOpen }) => {
         const name = newSemName.trim();
         if (!name) return;
         try {
-            await api.createSemester({ name });
+            const res = await api.createSemester({ name });
+            const row = res.data && res.data[0];
+            if (row) updateSemesters(prev => addSemester(prev, row));
+            else loadData();
         } catch (err) {
             setModalConfig({
                 open: true, title: 'Save failed', message: 'Could not add semester: ' + err.message,
@@ -19,7 +30,6 @@ const Sidebar = ({ isOpen }) => {
         }
         setNewSemName("");
         setShowAddSem(false);
-        loadData();
     };
 
     return (
@@ -57,3 +67,5 @@ const Sidebar = ({ isOpen }) => {
         </div>
     );
 };
+
+export default Sidebar;
