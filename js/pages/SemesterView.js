@@ -14,21 +14,49 @@ const SemesterView = () => {
         if (sem) setSemNameForm(sem.name);
     }, [sem]);
 
-    if (!sem) return <div className="p-8 text-gray-400">Loading semester...</div>;
+    if (!sem) {
+        return (
+            <div className="p-8 text-center text-gray-400 space-y-4">
+                <div className="text-xl font-bold text-white">Semester not found</div>
+                <div>This semester doesn't exist or was deleted.</div>
+                <Link to="/" className="inline-block text-neonEmerald hover:underline">Go to home</Link>
+            </div>
+        );
+    }
 
     const { sgpa, totalCredits } = getSemesterMetrics(sem.courses);
 
+    const closeModal = () => setModalConfig(prev => ({ ...prev, open: false }));
+    const showAlert = (title, message) => setModalConfig({
+        open: true, title, message, isAlert: true, confirmText: 'OK', onConfirm: closeModal
+    });
+
     const handleSemNameBlur = async () => {
-        if (semNameForm && semNameForm !== sem.name) {
-            await api.updateSemester(sem.id, { name: semNameForm });
-            loadData();
+        const name = semNameForm.trim();
+        if (!name) {
+            setSemNameForm(sem.name);
+            return;
+        }
+        if (name !== sem.name) {
+            try {
+                await api.updateSemester(sem.id, { name });
+                await loadData();
+            } catch (err) {
+                setSemNameForm(sem.name);
+                showAlert('Save failed', 'Could not rename semester: ' + err.message);
+            }
         }
     };
 
     const handleAddCourse = async (e) => {
         e.preventDefault();
-        if (!newCourse.course_name || !newCourse.course_code || !newCourse.credits) return;
-        const payload = { ...newCourse, credits: parseFloat(newCourse.credits) };
+        if (!newCourse.course_name || !newCourse.course_code || newCourse.credits === '') return;
+        const credits = parseFloat(newCourse.credits);
+        if (isNaN(credits) || credits < 0) {
+            showAlert('Invalid credits', 'Credits must be a number of 0 or more.');
+            return;
+        }
+        const payload = { ...newCourse, credits, grade: newCourse.grade || null };
         try {
             await api.createCourse(sem.id, payload);
             setShowAddCourse(false);
@@ -36,6 +64,7 @@ const SemesterView = () => {
             await loadData();
         } catch (err) {
             console.error(err);
+            showAlert('Save failed', 'Could not add course: ' + err.message);
         }
     };
 
@@ -46,9 +75,14 @@ const SemesterView = () => {
             message: 'Delete this semester and all its courses?',
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
-                await api.deleteSemester(sem.id);
-                loadData();
+                try {
+                    await api.deleteSemester(sem.id);
+                } catch (err) {
+                    showAlert('Delete failed', 'Could not delete semester: ' + err.message);
+                    return;
+                }
                 navigate('/');
+                loadData();
             }
         });
     };
@@ -135,7 +169,8 @@ const SemesterView = () => {
                                     <span className="text-gray-400">Weightage Gained:</span>
                                     <span className="font-medium text-white">{gained.toFixed(2)} / {totalWeightage}</span>
                                 </div>
-                                <div className="w-full bg-gray-800 rounded-full h-1.5 mt-3">
+                                <div className="mt-3 text-xs text-gray-500">Weightage evaluated: {totalWeightage}%</div>
+                                <div className="w-full bg-gray-800 rounded-full h-1.5 mt-1" title="Weightage evaluated">
                                     <div className="bg-neonBlue h-1.5 rounded-full" style={{ width: `${Math.min(totalWeightage, 100)}%` }}></div>
                                 </div>
                             </div>
