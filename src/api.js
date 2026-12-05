@@ -53,6 +53,11 @@ export const api = {
     createAssessment: (courseId, data) => unwrap(supabase.from('assessments').insert({ ...data, course_id: courseId }).select()),
     updateAssessment: (id, data) => unwrap(supabase.from('assessments').update(data).eq('id', id).select()),
     deleteAssessment: (id) => unwrap(supabase.from('assessments').delete().eq('id', id)),
+    // Changes the username and the login email together (supabase/02_change_username.sql).
+    changeUsername: async (name) => {
+        const res = await unwrap(supabase.rpc('change_my_username', { new_username: name }));
+        return res.data;
+    },
     updateSemester: (id, data) => {
         const payload = { ...data };
         delete payload.courses;
