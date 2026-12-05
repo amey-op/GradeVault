@@ -1,14 +1,15 @@
 import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DataContext } from '../context';
-import { supabase } from '../api';
+import { api, supabase } from '../api';
+import { normalizeUsername, validateUsername } from '../username';
 import ThemeToggle from '../components/ThemeToggle';
 import Button from '../components/ui/Button';
 import Card, { CardHeader } from '../components/ui/Card';
 import { Field, Input } from '../components/ui/Field';
 import { useConfirm } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
-import { PageHeader, Badge } from '../components/ui/Misc';
+import { PageHeader } from '../components/ui/Misc';
 import Icons from '../components/Icons';
 
 const Row = ({ title, description, children }) => (
@@ -22,7 +23,7 @@ const Row = ({ title, description, children }) => (
 );
 
 const Settings = () => {
-    const { profile, session, semesters } = useContext(DataContext);
+    const { profile, setProfile, session, semesters } = useContext(DataContext);
     const toast = useToast();
     const [confirm, confirmDialog] = useConfirm();
     const [pw, setPw] = useState({ next: '', again: '' });
@@ -30,6 +31,39 @@ const Settings = () => {
     const [savingPw, setSavingPw] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const username = profile?.username || (session?.user?.email || '').split('@')[0];
+    const [editingName, setEditingName] = useState(false);
+    const [nameForm, setNameForm] = useState('');
+    const [nameError, setNameError] = useState(null);
+    const [savingName, setSavingName] = useState(false);
+
+    const openNameEdit = () => {
+        setNameForm(username);
+        setNameError(null);
+        setEditingName(true);
+    };
+
+    const changeUsername = async (e) => {
+        e.preventDefault();
+        const clean = normalizeUsername(nameForm);
+        const invalid = validateUsername(clean);
+        if (invalid) { setNameError(invalid); return; }
+        if (clean === username) { setEditingName(false); return; }
+        setSavingName(true);
+        setNameError(null);
+        try {
+            const saved = (await api.changeUsername(clean)) || clean;
+            // The login email changed server-side; refresh the token so the session matches.
+            const { error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) console.error(refreshError);
+            setProfile(prev => ({ ...(prev || {}), username: saved }));
+            setEditingName(false);
+            toast.success(`Username changed. Log in with "${saved}" next time.`);
+        } catch (err) {
+            setNameError(err.message || 'Could not change username.');
+        } finally {
+            setSavingName(false);
+        }
+    };
 
     const changePassword = async (e) => {
         e.preventDefault();
@@ -87,9 +121,25 @@ const Settings = () => {
                 <Card>
                     <CardHeader title="Account" />
                     <div className="divide-y divide-line">
-                        <Row title="Username" description={<>Signed in as <span className="text-fg font-medium">{username}</span></>}>
-                            <Button variant="secondary" size="sm" disabled title="Coming soon">Change <Badge className="ml-1">Soon</Badge></Button>
-                        </Row>
+                        {editingName ? (
+                            <form onSubmit={changeUsername} className="py-4 first:pt-0 space-y-3">
+                                <Field
+                                    label="New username"
+                                    error={nameError}
+                                    hint={<>Your login name changes too: next time log in with <span className="text-fg font-medium">{normalizeUsername(nameForm) || '...'}</span></>}
+                                >
+                                    {(p) => <Input {...p} autoFocus autoComplete="username" value={nameForm} onChange={e => { setNameForm(e.target.value); setNameError(null); }} />}
+                                </Field>
+                                <div className="flex justify-end gap-2">
+                                    <Button variant="secondary" size="sm" onClick={() => setEditingName(false)} disabled={savingName}>Cancel</Button>
+                                    <Button type="submit" size="sm" loading={savingName}>Save username</Button>
+                                </div>
+                            </form>
+                        ) : (
+                            <Row title="Username" description={<>Signed in as <span className="text-fg font-medium">{username}</span>. This is also your login name.</>}>
+                                <Button variant="secondary" size="sm" onClick={openNameEdit}>Change</Button>
+                            </Row>
+                        )}
                         <Row title="Log out" description="Sign out on this device.">
                             <Button variant="secondary" size="sm" onClick={() => supabase.auth.signOut()}><Icons.Logout size={16} /> Log out</Button>
                         </Row>
