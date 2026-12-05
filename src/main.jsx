@@ -4,14 +4,39 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './index.css';
 import { supabase, api } from './api';
 import { DataContext } from './context';
-import Layout from './components/Layout';
-import Home from './pages/Home';
+import { ThemeProvider } from './theme';
+import { ToastProvider } from './components/ui/Toast';
+import { Skeleton } from './components/ui/Misc';
+import AppShell from './components/layout/AppShell';
+import Dashboard from './pages/Dashboard';
+import Semesters from './pages/Semesters';
 import SemesterView from './pages/SemesterView';
 import CourseView from './pages/CourseView';
+import ImportPage from './pages/ImportPage';
+import Settings from './pages/Settings';
+import NotFound from './pages/NotFound';
 import Auth from './pages/Auth';
 
 // Skip the refetch on tab focus if data was loaded more recently than this.
 const VISIBILITY_REFETCH_MIN_MS = 60 * 1000;
+
+const LoadingScreen = () => (
+    <div className="min-h-screen md:pl-64" aria-busy="true" aria-label="Loading">
+        <div className="hidden md:block fixed inset-y-0 left-0 w-64 border-r border-line bg-surface p-5 space-y-3">
+            <Skeleton className="h-8 w-32" />
+            <Skeleton className="h-6 w-40 mt-6" />
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-6 w-28" />
+        </div>
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 space-y-6">
+            <Skeleton className="h-9 w-56" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-24" />)}
+            </div>
+            <Skeleton className="h-72" />
+        </div>
+    </div>
+);
 
 const App = () => {
     const [session, setSession] = useState(null);
@@ -28,11 +53,9 @@ const App = () => {
             setSession(session);
             setAuthReady(true);
         });
-
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             setSession(session);
         });
-
         return () => subscription.unsubscribe();
     }, []);
 
@@ -79,38 +102,37 @@ const App = () => {
                 });
             }
         };
-
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }, [session]);
 
     const loading = !authReady || (session && !dataLoaded);
-
-    if (loading) return <div className="min-h-screen flex items-center justify-center text-neonEmerald animate-pulse font-bold text-xl">Loading System...</div>;
-
+    if (loading) return <LoadingScreen />;
     if (!session) return <Auth />;
 
     return (
-        <DataContext.Provider value={{ semesters, loadData, updateSemesters: setSemesters, profile, session }}>
+        <DataContext.Provider value={{ semesters, loadData, updateSemesters: setSemesters, profile, setProfile, session, loadError }}>
             <BrowserRouter>
-                <Layout>
-                    {loadError && (
-                        <div className="max-w-4xl mx-auto mb-6 p-3 bg-red-900/50 border border-red-500 rounded text-red-200 text-sm flex justify-between items-center">
-                            <span>Could not load your data: {loadError}</span>
-                            <button onClick={loadData} className="ml-4 underline hover:text-white">Retry</button>
-                        </div>
-                    )}
-                    <Routes>
-                        <Route path="/" element={<Home />} />
+                <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route element={<AppShell />}>
+                        <Route path="/semesters" element={<Semesters />} />
                         <Route path="/semester/:id" element={<SemesterView />} />
                         <Route path="/course/:id" element={<CourseView />} />
-                        <Route path="*" element={<div className="p-8 text-center text-gray-500">404 - Not Found</div>} />
-                    </Routes>
-                </Layout>
+                        <Route path="/import" element={<ImportPage />} />
+                        <Route path="/settings" element={<Settings />} />
+                        <Route path="*" element={<NotFound />} />
+                    </Route>
+                </Routes>
             </BrowserRouter>
         </DataContext.Provider>
     );
 };
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(<App />);
+ReactDOM.createRoot(document.getElementById('root')).render(
+    <ThemeProvider>
+        <ToastProvider>
+            <App />
+        </ToastProvider>
+    </ThemeProvider>
+);

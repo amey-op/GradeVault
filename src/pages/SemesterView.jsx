@@ -1,203 +1,259 @@
-import { useState, useEffect, useContext } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { DataContext } from '../context';
 import { api } from '../api';
 import { getSemesterMetrics, getCourseMetrics } from '../utils';
-import ConfirmModal from '../components/ConfirmModal';
-import { patchSemester, removeSemester, addCourse } from '../state';
+import { patchSemester, removeSemester, addCourse, patchCourse } from '../state';
+import { findCurrentSemester, setCurrentSemesterName } from '../prefs';
+import GradeSelect from '../components/GradeSelect';
+import NotFound from './NotFound';
+import Button from '../components/ui/Button';
+import Card, { CardHeader } from '../components/ui/Card';
+import Modal, { useConfirm } from '../components/ui/Modal';
+import { Field, Input } from '../components/ui/Field';
+import { useToast } from '../components/ui/Toast';
+import { Stat, EmptyState, PageHeader, GradePill, Badge } from '../components/ui/Misc';
+import Icons from '../components/Icons';
+
+const emptyCourse = { course_name: '', course_code: '', credits: '', grade: '' };
+
+const QuickGradeEntry = ({ sem }) => {
+    const { updateSemesters, loadData } = useContext(DataContext);
+    const toast = useToast();
+    const original = useMemo(() => Object.fromEntries(sem.courses.map(c => [c.id, c.grade || null])), [sem]);
+    const [grades, setGrades] = useState(original);
+    const [saving, setSaving] = useState(false);
+    useEffect(() => setGrades(original), [original]);
+    const changed = sem.courses.filter(c => (grades[c.id] || null) !== original[c.id]);
+
+    const save = async () => {
+        setSaving(true);
+        let failed = 0;
+        for (const c of changed) {
+            try {
+                const res = await api.updateCourse(c.id, { ...c, grade: grades[c.id] || null });
+                const row = res.data && res.data[0];
+                if (row) updateSemesters(prev => patchCourse(prev, row.id, row));
+            } catch (err) {
+                failed += 1;
+                console.error(err);
+            }
+        }
+        setSaving(false);
+        if (failed) { toast.error(`${failed} grade${failed > 1 ? 's' : ''} could not be saved.`); loadData(); }
+        else toast.success(`Saved ${changed.length} grade${changed.length > 1 ? 's' : ''}.`);
+    };
+
+    if (sem.courses.length === 0) return null;
+    return (
+        <Card padded={false}>
+            <div className="p-5 pb-3">
+                <CardHeader className="mb-0" title="Quick grade entry" description="Set grades for the whole semester, then save once."
+                    action={<Button size="sm" onClick={save} disabled={!changed.length} loading={saving}>Save{changed.length ? ` ${changed.length}` : ''}</Button>} />
+            </div>
+            <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead>
+                        <tr className="text-left text-muted border-y border-line bg-surface-2/60">
+                            <th scope="col" className="px-5 py-2 font-medium">Course</th>
+                            <th scope="col" className="px-3 py-2 font-medium text-right w-20">Credits</th>
+                            <th scope="col" className="px-5 py-2 font-medium w-36">Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                        {sem.courses.map(c => (
+                            <tr key={c.id}>
+                                <td className="px-5 py-2">
+                                    <div className="font-medium truncate max-w-[14rem] sm:max-w-none">{c.course_name}</div>
+                                    <div className="text-xs text-muted">{c.course_code}</div>
+                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums text-muted">{c.credits}</td>
+                                <td className="px-5 py-2">
+                                    <GradeSelect value={grades[c.id]} onChange={g => setGrades(x => ({ ...x, [c.id]: g }))} emptyLabel="—" showPoints className="h-9"
+                                        aria-label={`Grade for ${c.course_name}`} />
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </Card>
+    );
+};
 
 const SemesterView = () => {
     const { id } = useParams();
-    const { semesters, loadData, updateSemesters } = useContext(DataContext);
+    const { semesters, loadData, updateSemesters, session } = useContext(DataContext);
     const navigate = useNavigate();
-    
-    const sem = semesters.find(s => s.id == id);
-    
-    const [showAddCourse, setShowAddCourse] = useState(false);
-    const [newCourse, setNewCourse] = useState({ course_name: '', course_code: '', credits: '', grade: '' });
-    const [semNameForm, setSemNameForm] = useState('');
-    const [modalConfig, setModalConfig] = useState({ open: false, title: '', message: '', onConfirm: null, isAlert: false });
-    
-    useEffect(() => {
-        if (sem) setSemNameForm(sem.name);
-    }, [sem]);
+    const toast = useToast();
+    const [confirm, confirmDialog] = useConfirm();
+    const userId = session?.user?.id;
 
-    if (!sem) {
-        return (
-            <div className="p-8 text-center text-gray-400 space-y-4">
-                <div className="text-xl font-bold text-white">Semester not found</div>
-                <div>This semester doesn't exist or was deleted.</div>
-                <Link to="/" className="inline-block text-neonEmerald hover:underline">Go to home</Link>
-            </div>
-        );
-    }
+    const sem = semesters.find(s => s.id == id);
+    const [nameForm, setNameForm] = useState('');
+    const [showAdd, setShowAdd] = useState(false);
+    const [newCourse, setNewCourse] = useState(emptyCourse);
+    const [addError, setAddError] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [, force] = useState(0);
+
+    useEffect(() => { if (sem) setNameForm(sem.name); }, [sem]);
+
+    if (!sem) return <NotFound title="Semester not found" description="This semester doesn't exist or was deleted." />;
 
     const { sgpa, totalCredits } = getSemesterMetrics(sem.courses);
+    const allCredits = sem.courses.reduce((n, c) => n + (Number(c.credits) || 0), 0);
+    const isCurrent = findCurrentSemester(semesters, userId)?.id === sem.id;
 
-    const closeModal = () => setModalConfig(prev => ({ ...prev, open: false }));
-    const showAlert = (title, message) => setModalConfig({
-        open: true, title, message, isAlert: true, confirmText: 'OK', onConfirm: closeModal
-    });
-
-    const handleSemNameBlur = async () => {
-        const name = semNameForm.trim();
-        if (!name) {
-            setSemNameForm(sem.name);
-            return;
-        }
-        if (name !== sem.name) {
-            try {
-                const res = await api.updateSemester(sem.id, { name });
-                const row = res.data && res.data[0];
-                if (row) updateSemesters(prev => patchSemester(prev, sem.id, row));
-                else await loadData();
-            } catch (err) {
-                setSemNameForm(sem.name);
-                showAlert('Save failed', 'Could not rename semester: ' + err.message);
-            }
+    const saveName = async () => {
+        const name = nameForm.trim();
+        if (!name) { setNameForm(sem.name); return; }
+        if (name === sem.name) return;
+        try {
+            const res = await api.updateSemester(sem.id, { name });
+            const row = res.data && res.data[0];
+            if (row) updateSemesters(prev => patchSemester(prev, sem.id, row));
+            else await loadData();
+            if (isCurrent) setCurrentSemesterName(userId, name);
+            toast.success('Semester renamed');
+        } catch (err) {
+            setNameForm(sem.name);
+            toast.error('Could not rename semester: ' + err.message);
         }
     };
 
-    const handleAddCourse = async (e) => {
+    const submitCourse = async (e) => {
         e.preventDefault();
-        if (!newCourse.course_name || !newCourse.course_code || newCourse.credits === '') return;
         const credits = parseFloat(newCourse.credits);
-        if (isNaN(credits) || credits < 0) {
-            showAlert('Invalid credits', 'Credits must be a number of 0 or more.');
-            return;
-        }
-        const payload = { ...newCourse, credits, grade: newCourse.grade || null };
+        if (!newCourse.course_name.trim() || !newCourse.course_code.trim()) { setAddError('Course name and code are required.'); return; }
+        if (newCourse.credits === '' || isNaN(credits) || credits < 0) { setAddError('Credits must be a number of 0 or more.'); return; }
+        setAdding(true);
+        setAddError(null);
         try {
-            const res = await api.createCourse(sem.id, payload);
+            const res = await api.createCourse(sem.id, {
+                course_name: newCourse.course_name.trim(),
+                course_code: newCourse.course_code.trim(),
+                credits,
+                grade: newCourse.grade || null
+            });
             const row = res.data && res.data[0];
-            setShowAddCourse(false);
-            setNewCourse({ course_name: '', course_code: '', credits: '', grade: '' });
             if (row) updateSemesters(prev => addCourse(prev, sem.id, row));
             else await loadData();
+            setShowAdd(false);
+            setNewCourse(emptyCourse);
+            toast.success(`Added ${newCourse.course_name.trim()}`);
         } catch (err) {
-            console.error(err);
-            showAlert('Save failed', 'Could not add course: ' + err.message);
+            setAddError('Could not add course: ' + err.message);
+        } finally {
+            setAdding(false);
         }
     };
 
-    const handleDeleteSem = () => {
-        setModalConfig({
-            open: true,
-            title: 'Delete Semester',
-            message: 'Delete this semester and all its courses?',
-            onConfirm: async () => {
-                setModalConfig(prev => ({ ...prev, open: false }));
-                try {
-                    await api.deleteSemester(sem.id);
-                } catch (err) {
-                    showAlert('Delete failed', 'Could not delete semester: ' + err.message);
-                    return;
-                }
-                const semId = sem.id;
-                navigate('/');
-                updateSemesters(prev => removeSemester(prev, semId));
-            }
-        });
+    const deleteSem = async () => {
+        const ok = await confirm({ title: 'Delete semester?', message: `${sem.name} and all its courses and assessments will be deleted. This can't be undone.`, confirmText: 'Delete semester', danger: true });
+        if (!ok) return;
+        try {
+            await api.deleteSemester(sem.id);
+        } catch (err) {
+            toast.error('Could not delete semester: ' + err.message);
+            return;
+        }
+        const semId = sem.id;
+        navigate('/semesters');
+        updateSemesters(prev => removeSemester(prev, semId));
+        toast.success('Semester deleted');
+    };
+
+    const toggleCurrent = () => {
+        setCurrentSemesterName(userId, isCurrent ? null : sem.name);
+        force(x => x + 1);
     };
 
     return (
-        <div className="max-w-5xl mx-auto space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-800">
-                <div className="w-full sm:w-auto">
-                    <input 
-                        className="text-2xl sm:text-3xl font-bold w-full sm:w-auto bg-transparent outline-none border border-transparent focus:border-gray-800 rounded px-2 -ml-2 hover:bg-gray-900/50 transition-colors" 
-                        value={semNameForm} 
-                        onChange={e => setSemNameForm(e.target.value)} 
-                        onBlur={handleSemNameBlur}
-                    />
-                    <div className="text-gray-400 mt-2 flex space-x-6 px-2">
-                        <span>SGPA: <strong className="text-neonEmerald text-base sm:text-lg ml-1">{sgpa}</strong></span>
-                        <span>Credits: <strong className="text-white ml-1">{totalCredits}</strong></span>
-                    </div>
+        <>
+            <PageHeader
+                breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Semesters', to: '/semesters' }, { label: sem.name }]}
+                actions={<>
+                    <Button onClick={() => { setAddError(null); setShowAdd(true); }}><Icons.Plus size={16} /> Add course</Button>
+                    <Button variant="secondary" onClick={toggleCurrent}>{isCurrent ? 'Unmark current' : 'Mark as current'}</Button>
+                    <Button variant="danger-ghost" onClick={deleteSem} aria-label="Delete semester"><Icons.Trash size={16} /> <span className="sm:hidden lg:inline">Delete</span></Button>
+                </>}
+            >
+                <div className="flex items-center gap-2">
+                    <label htmlFor="semester-name" className="sr-only">Semester name</label>
+                    <input id="semester-name" value={nameForm} onChange={e => setNameForm(e.target.value)} onBlur={saveName}
+                        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        className="text-2xl sm:text-3xl font-semibold tracking-tight bg-transparent rounded-lg px-1 -mx-1 w-full max-w-xl border border-transparent hover:border-line focus:border-accent focus:outline-none" />
+                    {isCurrent && <Badge tone="accent">Now</Badge>}
                 </div>
-                <div className="flex space-x-3 w-full sm:w-auto">
-                    <button onClick={() => setShowAddCourse(!showAddCourse)} className="flex-1 sm:flex-none bg-neonBlue hover:bg-blue-600 text-white px-4 py-2 rounded font-medium transition-colors text-sm sm:text-base">
-                        {showAddCourse ? 'Cancel' : 'Add Course'}
-                    </button>
-                    <button onClick={handleDeleteSem} className="flex-1 sm:flex-none bg-gray-800 hover:bg-red-900/50 text-red-500 hover:text-red-400 px-4 py-2 rounded transition-colors text-sm sm:text-base">
-                        Delete
-                    </button>
-                </div>
+            </PageHeader>
+
+            <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+                <Stat label="SGPA" value={totalCredits > 0 ? sgpa : '—'} tone="accent" />
+                <Stat label="Courses" value={sem.courses.length} />
+                <Stat label="Credits" value={allCredits} sub={`${totalCredits} graded`} />
             </div>
 
-            {showAddCourse && (
-                <div className="glass-panel p-6 rounded-lg border border-gray-700 animate-fade-in">
-                    <h3 className="font-bold mb-4">Add New Course</h3>
-                    <form onSubmit={handleAddCourse} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                        <div className="space-y-1">
-                            <label className="text-xs text-gray-400">Course Code</label>
-                            <input required type="text" placeholder="CS101" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.course_code} onChange={e => setNewCourse({...newCourse, course_code: e.target.value})} />
-                        </div>
-                        <div className="space-y-1 md:col-span-2">
-                            <label className="text-xs text-gray-400">Course Name</label>
-                            <input required type="text" placeholder="Intro to Computer Science" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.course_name} onChange={e => setNewCourse({...newCourse, course_name: e.target.value})} />
-                        </div>
-                        <div className="col-span-2">
-                            <label className="text-xs text-gray-400">Credits</label>
-                            <input required type="number" min="0" max="10" step="0.5" className="w-full bg-darkBase border border-gray-700 rounded p-2 focus:border-neonBlue outline-none" value={newCourse.credits} onChange={e => setNewCourse({...newCourse, credits: e.target.value})} />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs text-gray-400">Grade (Optional)</label>
-                            <select className="w-full bg-darkBase border border-gray-700 rounded p-2 text-white focus:border-neonBlue outline-none" value={newCourse.grade} onChange={e => setNewCourse({...newCourse, grade: e.target.value})}>
-                                <option value="">N/A</option>
-                                <option value="A">A (10)</option>
-                                <option value="A-">A- (9)</option>
-                                <option value="B">B (8)</option>
-                                <option value="B-">B- (7)</option>
-                                <option value="C">C (6)</option>
-                                <option value="C-">C- (5)</option>
-                                <option value="D">D (4)</option>
-                                <option value="F">F (0)</option>
-                            </select>
-                        </div>
-                        <div className="md:col-span-4 flex justify-end">
-                            <button type="submit" className="bg-neonBlue text-white px-6 py-2 rounded hover:bg-blue-600 transition-colors">Save Course</button>
-                        </div>
-                    </form>
+            {sem.courses.length === 0 ? (
+                <EmptyState title="No courses yet" description="Add the courses you're taking this semester."
+                    action={<Button onClick={() => setShowAdd(true)}><Icons.Plus size={16} /> Add course</Button>} />
+            ) : (
+                <div className="space-y-6">
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        {sem.courses.map(course => {
+                            const { gained, totalWeightage } = getCourseMetrics(course.assessments);
+                            const pct = Math.min(totalWeightage, 100);
+                            return (
+                                <Link key={course.id} to={`/course/${course.id}`} className="block bg-surface border border-line rounded-card p-4 shadow-card hover:border-accent transition-colors">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="text-xs font-medium text-muted tracking-wide">{course.course_code} · {course.credits} cr</div>
+                                            <h3 className="font-medium mt-0.5 leading-snug">{course.course_name}</h3>
+                                        </div>
+                                        <GradePill grade={course.grade} />
+                                    </div>
+                                    <div className="mt-4 flex justify-between text-xs text-muted">
+                                        <span>Weightage evaluated: <span className="text-fg font-medium tabular-nums">{totalWeightage}%</span></span>
+                                        <span>Gained <span className="text-fg font-medium tabular-nums">{gained.toFixed(1)}</span></span>
+                                    </div>
+                                    <div className="mt-2 h-1.5 rounded-full bg-surface-2 overflow-hidden" role="progressbar" aria-label="Weightage evaluated" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                                        <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+                                    </div>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                    <QuickGradeEntry sem={sem} />
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-                {sem.courses.map(course => {
-                    const { gained, totalWeightage } = getCourseMetrics(course.assessments);
-                    return (
-                        <Link key={course.id} to={`/course/${course.id}`} className="block">
-                            <div className="glass-panel p-6 rounded-xl hover:border-neonBlue transition-all group">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div>
-                                        <div className="text-sm font-bold text-neonBlue mb-1 tracking-wider">{course.course_code}</div>
-                                        <h3 className="font-bold text-lg text-white group-hover:text-neonBlue transition-colors">{course.course_name}</h3>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className="text-3xl font-black text-white">{course.grade || 'N/A'}</div>
-                                        <div className="text-xs text-gray-500">{course.credits} Cr</div>
-                                    </div>
-                                </div>
-                                <div className="mt-4 pt-4 border-t border-gray-800 flex justify-between text-sm">
-                                    <span className="text-gray-400">Weightage Gained:</span>
-                                    <span className="font-medium text-white">{gained.toFixed(2)} / {totalWeightage}</span>
-                                </div>
-                                <div className="mt-3 text-xs text-gray-500">Weightage evaluated: {totalWeightage}%</div>
-                                <div className="w-full bg-gray-800 rounded-full h-1.5 mt-1" title="Weightage evaluated">
-                                    <div className="bg-neonBlue h-1.5 rounded-full" style={{ width: `${Math.min(totalWeightage, 100)}%` }}></div>
-                                </div>
-                            </div>
-                        </Link>
-                    )
-                })}
-                {sem.courses.length === 0 && !showAddCourse && (
-                    <div className="col-span-full text-center p-12 text-gray-500 border border-dashed border-gray-700 rounded-lg">
-                        No courses added yet. Click "Add Course" to begin.
+            <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add course" description={`To ${sem.name}`}
+                footer={<>
+                    <Button variant="secondary" onClick={() => setShowAdd(false)}>Cancel</Button>
+                    <Button type="submit" form="add-course-form" loading={adding}>Add course</Button>
+                </>}>
+                <form id="add-course-form" onSubmit={submitCourse} className="space-y-4">
+                    {addError && <p role="alert" className="text-sm text-danger">{addError}</p>}
+                    <div className="grid grid-cols-3 gap-3">
+                        <Field label="Code" className="col-span-1">
+                            {(p) => <Input {...p} required placeholder="CS1.301" value={newCourse.course_code} onChange={e => setNewCourse({ ...newCourse, course_code: e.target.value })} data-autofocus />}
+                        </Field>
+                        <Field label="Name" className="col-span-2">
+                            {(p) => <Input {...p} required placeholder="Algorithm Analysis" value={newCourse.course_name} onChange={e => setNewCourse({ ...newCourse, course_name: e.target.value })} />}
+                        </Field>
                     </div>
-                )}
-            </div>
-            <ConfirmModal {...modalConfig} onCancel={() => setModalConfig(prev => ({ ...prev, open: false }))} />
-        </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label="Credits">
+                            {(p) => <Input {...p} required type="number" inputMode="decimal" min="0" max="10" step="0.5" value={newCourse.credits} onChange={e => setNewCourse({ ...newCourse, credits: e.target.value })} />}
+                        </Field>
+                        <Field label="Grade (optional)">
+                            {(p) => <GradeSelect {...p} value={newCourse.grade} onChange={g => setNewCourse({ ...newCourse, grade: g || '' })} showPoints />}
+                        </Field>
+                    </div>
+                </form>
+            </Modal>
+            {confirmDialog}
+        </>
     );
 };
 
