@@ -1,3 +1,12 @@
+import React, { useState, useEffect, useMemo, useContext } from 'react';
+import { Link } from 'react-router-dom';
+import { DataContext } from '../context';
+import { api } from '../api';
+import { getCGPAMetrics, getGradePoints, getSemesterMetrics } from '../utils';
+import Graph from '../components/Graph';
+import Icons from '../components/Icons';
+import ConfirmModal from '../components/ConfirmModal';
+
 const Home = () => {
     const { semesters, profile } = useContext(DataContext);
     const { cgpa, earnedCredits } = useMemo(() => getCGPAMetrics(semesters), [semesters]);
@@ -406,3 +415,5 @@ const Home = () => {
         </div>
     );
 };
+
+export default Home;

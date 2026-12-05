@@ -1,6 +1,16 @@
+import React, { useState, useEffect, useMemo, useContext } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { DataContext } from '../context';
+import { api } from '../api';
+import { getCourseMetrics } from '../utils';
+import Graph from '../components/Graph';
+import Icons from '../components/Icons';
+import ConfirmModal from '../components/ConfirmModal';
+import { patchCourse, removeCourse, addAssessment, patchAssessment, removeAssessment } from '../state';
+
 const CourseView = () => {
     const { id } = useParams();
-    const { semesters, loadData } = useContext(DataContext);
+    const { semesters, loadData, updateSemesters } = useContext(DataContext);
     const navigate = useNavigate();
 
     // Find course across all semesters
@@ -72,12 +82,19 @@ const CourseView = () => {
         }
 
         try {
-            await api.updateCourse(course.id, { ...course, course_name: name, course_code: code, credits });
-            await loadData();
+            const res = await api.updateCourse(course.id, { ...course, course_name: name, course_code: code, credits });
+            applyCourseRow(res);
         } catch (err) {
             revertCourseForm();
             showAlert('Save failed', 'Could not save course: ' + err.message);
         }
+    };
+
+    // Put the row returned by a course update into local state (or refetch if none came back).
+    const applyCourseRow = (res) => {
+        const row = res.data && res.data[0];
+        if (row) updateSemesters(prev => patchCourse(prev, row.id, row));
+        else loadData();
     };
 
     // All hooks must run before any early return so the hook order stays stable.
@@ -181,11 +198,14 @@ const CourseView = () => {
             average_marks: averageMarks
         };
 
+        let savedRow = null;
         try {
             if (editingId) {
-                await api.updateAssessment(editingId, payload);
+                const res = await api.updateAssessment(editingId, payload);
+                savedRow = res.data && res.data[0];
             } else {
-                await api.createAssessment(course.id, payload);
+                const res = await api.createAssessment(course.id, payload);
+                savedRow = res.data && res.data[0];
             }
         } catch (err) {
             showAlert('Save failed', 'Could not save assessment: ' + err.message);
@@ -195,7 +215,9 @@ const CourseView = () => {
         setEditingId(null);
         setFormData({ category: 'Quiz', name: '', weightage: '', marks_obtained: '', max_marks: '', average_marks: '' });
         sessionStorage.removeItem(`assessment_form_${id}`);
-        await loadData();
+        if (!savedRow) await loadData();
+        else if (editingId) updateSemesters(prev => patchAssessment(prev, editingId, savedRow));
+        else updateSemesters(prev => addAssessment(prev, course.id, savedRow));
     };
 
     const handleDeleteCourse = () => {
@@ -211,8 +233,9 @@ const CourseView = () => {
                     showAlert('Delete failed', 'Could not delete course: ' + err.message);
                     return;
                 }
+                const courseId = course.id;
                 navigate(`/semester/${parentSem.id}`);
-                loadData();
+                updateSemesters(prev => removeCourse(prev, courseId));
             }
         });
     };
@@ -230,7 +253,7 @@ const CourseView = () => {
                     showAlert('Delete failed', 'Could not delete assessment: ' + err.message);
                     return;
                 }
-                loadData();
+                updateSemesters(prev => removeAssessment(prev, assId));
             }
         });
     };
@@ -310,12 +333,12 @@ const CourseView = () => {
                                             onClick={async () => {
                                                 setShowGradeDropdown(false);
                                                 try {
-                                                    await api.updateCourse(course.id, { ...course, grade: g === "N/A" ? null : g });
+                                                    const res = await api.updateCourse(course.id, { ...course, grade: g === "N/A" ? null : g });
+                                                    applyCourseRow(res);
                                                 } catch (err) {
                                                     showAlert('Save failed', 'Could not update grade: ' + err.message);
                                                     return;
                                                 }
-                                                await loadData();
                                             }}
                                             className={`py-3 rounded-lg text-2xl font-black hover:bg-gray-800 transition-colors ${course.grade === g || (!course.grade && g === 'N/A') ? 'bg-neonEmerald/20 text-neonEmerald border border-neonEmerald/50' : 'text-gray-300 border border-transparent'}`}
                                             style={{ fontFamily: "'Tanker', sans-serif" }}
@@ -528,3 +551,5 @@ const CourseView = () => {
         </div>
     );
 };
+
+export default CourseView;

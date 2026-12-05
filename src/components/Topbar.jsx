@@ -1,9 +1,20 @@
+import { useState, useEffect, useContext } from 'react';
+import ReactDOM from 'react-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { DataContext } from '../context';
+import { supabase, api } from '../api';
+import { normalizeUsername, validateUsername } from '../username';
+import Icons from './Icons';
+import ConfirmModal from './ConfirmModal';
+
 const TopbarProfile = () => {
-    const { profile, session } = useContext(DataContext);
+    const { profile, setProfile, session } = useContext(DataContext);
     const [showMenu, setShowMenu] = useState(false);
     const [showUsernameModal, setShowUsernameModal] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [usernameForm, setUsernameForm] = useState(profile?.username || '');
+    const [usernameError, setUsernameError] = useState(null);
+    const [savingUsername, setSavingUsername] = useState(false);
     const [passwordForm, setPasswordForm] = useState({ newPassword: '', confirmPassword: '' });
     const [modalConfig, setModalConfig] = useState({ open: false, title: '', message: '', onConfirm: null, isAlert: false });
 
@@ -13,9 +24,44 @@ const TopbarProfile = () => {
 
     const handleChangeUsername = async (e) => {
         e.preventDefault();
-        await supabase.from('profiles').update({ username: usernameForm }).eq('id', session.user.id);
-        setShowUsernameModal(false);
-        window.location.reload();
+        const clean = normalizeUsername(usernameForm);
+        const validationError = validateUsername(clean);
+        if (validationError) {
+            setUsernameError(validationError);
+            return;
+        }
+        if (clean === profile?.username) {
+            setShowUsernameModal(false);
+            return;
+        }
+        setSavingUsername(true);
+        setUsernameError(null);
+        try {
+            const saved = await api.changeUsername(clean);
+            // The login email changed server-side; refresh the token so the session matches.
+            const { error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) console.error(refreshError);
+            setProfile(prev => ({ ...(prev || {}), username: saved || clean }));
+            setShowUsernameModal(false);
+            setModalConfig({
+                open: true,
+                title: 'Username Changed',
+                message: `Your username is now ${saved || clean}. Use it next time you log in.`,
+                isAlert: true,
+                confirmText: 'OK',
+                onConfirm: () => setModalConfig(prev => ({ ...prev, open: false }))
+            });
+        } catch (err) {
+            setUsernameError(err.message || 'Could not change username.');
+        } finally {
+            setSavingUsername(false);
+        }
+    };
+
+    const openUsernameModal = () => {
+        setUsernameForm(profile?.username || '');
+        setUsernameError(null);
+        setShowUsernameModal(true);
     };
 
     const handleChangePassword = async (e) => {
@@ -101,10 +147,7 @@ const TopbarProfile = () => {
                         <div className="px-4 py-2 border-b border-gray-800 text-xs text-gray-400 mb-1">
                             Signed in as <span className="text-white font-bold block truncate">{displayName}</span>
                         </div>
-                        {/* Temporarily disabled: changing the username breaks login (the auth email is derived from it). */}
-                        <button disabled title="Coming soon" className="text-left px-4 py-2 text-sm text-gray-600 cursor-not-allowed">
-                            Change Username <span className="text-xs">(coming soon)</span>
-                        </button>
+                        <button onClick={() => { setShowMenu(false); openUsernameModal(); }} className="text-left px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-colors">Change Username</button>
                         <button onClick={() => { setShowMenu(false); setShowPasswordModal(true); }} className="text-left px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-colors">Change Password</button>
                         <button onClick={() => { setShowMenu(false); handleDeleteAccount(); }} className="text-left px-4 py-2 text-sm text-red-500 hover:text-red-400 hover:bg-gray-800 transition-colors">Delete Account</button>
                         <div className="border-t border-gray-800 mt-1 pt-1">
@@ -123,11 +166,15 @@ const TopbarProfile = () => {
                         <form onSubmit={handleChangeUsername} className="space-y-4">
                             <div>
                                 <label className="block text-xs text-gray-400 mb-1">New Username</label>
-                                <input required type="text" className="w-full bg-darkBase border border-gray-700 rounded p-2 text-white focus:border-neonEmerald outline-none" value={usernameForm} onChange={e => setUsernameForm(e.target.value)} />
+                                <input required type="text" className="w-full bg-darkBase border border-gray-700 rounded p-2 text-white focus:border-neonEmerald outline-none" value={usernameForm} onChange={e => { setUsernameForm(e.target.value); setUsernameError(null); }} />
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Your login name will change too: next time log in with <span className="text-white font-medium">{normalizeUsername(usernameForm) || '...'}</span>
+                                </p>
+                                {usernameError && <div className="mt-3 p-2 bg-red-900/50 border border-red-500 rounded text-red-200 text-sm">{usernameError}</div>}
                             </div>
                             <div className="flex justify-end space-x-3 pt-4 border-t border-gray-800">
                                 <button type="button" onClick={() => setShowUsernameModal(false)} className="px-4 py-2 text-gray-400 hover:text-white transition-colors">Cancel</button>
-                                <button type="submit" className="bg-neonEmerald hover:bg-emerald-500 text-black font-bold px-4 py-2 rounded transition-colors">Save</button>
+                                <button type="submit" disabled={savingUsername} className="bg-neonEmerald hover:bg-emerald-500 text-black font-bold px-4 py-2 rounded transition-colors disabled:opacity-50">{savingUsername ? 'Saving...' : 'Save'}</button>
                             </div>
                         </form>
                     </div>
@@ -188,3 +235,5 @@ const Topbar = ({ sidebarOpen, setSidebarOpen }) => {
         </div>
     );
 };
+
+export default Topbar;

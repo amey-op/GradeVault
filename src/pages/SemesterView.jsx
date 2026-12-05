@@ -1,6 +1,14 @@
+import { useState, useEffect, useContext } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { DataContext } from '../context';
+import { api } from '../api';
+import { getSemesterMetrics, getCourseMetrics } from '../utils';
+import ConfirmModal from '../components/ConfirmModal';
+import { patchSemester, removeSemester, addCourse } from '../state';
+
 const SemesterView = () => {
     const { id } = useParams();
-    const { semesters, loadData } = useContext(DataContext);
+    const { semesters, loadData, updateSemesters } = useContext(DataContext);
     const navigate = useNavigate();
     
     const sem = semesters.find(s => s.id == id);
@@ -39,8 +47,10 @@ const SemesterView = () => {
         }
         if (name !== sem.name) {
             try {
-                await api.updateSemester(sem.id, { name });
-                await loadData();
+                const res = await api.updateSemester(sem.id, { name });
+                const row = res.data && res.data[0];
+                if (row) updateSemesters(prev => patchSemester(prev, sem.id, row));
+                else await loadData();
             } catch (err) {
                 setSemNameForm(sem.name);
                 showAlert('Save failed', 'Could not rename semester: ' + err.message);
@@ -58,10 +68,12 @@ const SemesterView = () => {
         }
         const payload = { ...newCourse, credits, grade: newCourse.grade || null };
         try {
-            await api.createCourse(sem.id, payload);
+            const res = await api.createCourse(sem.id, payload);
+            const row = res.data && res.data[0];
             setShowAddCourse(false);
             setNewCourse({ course_name: '', course_code: '', credits: '', grade: '' });
-            await loadData();
+            if (row) updateSemesters(prev => addCourse(prev, sem.id, row));
+            else await loadData();
         } catch (err) {
             console.error(err);
             showAlert('Save failed', 'Could not add course: ' + err.message);
@@ -81,8 +93,9 @@ const SemesterView = () => {
                     showAlert('Delete failed', 'Could not delete semester: ' + err.message);
                     return;
                 }
+                const semId = sem.id;
                 navigate('/');
-                loadData();
+                updateSemesters(prev => removeSemester(prev, semId));
             }
         });
     };
@@ -187,3 +200,5 @@ const SemesterView = () => {
         </div>
     );
 };
+
+export default SemesterView;

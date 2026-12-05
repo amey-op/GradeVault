@@ -1,3 +1,18 @@
+import { useState, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import './index.css';
+import { supabase, api } from './api';
+import { DataContext } from './context';
+import Layout from './components/Layout';
+import Home from './pages/Home';
+import SemesterView from './pages/SemesterView';
+import CourseView from './pages/CourseView';
+import Auth from './pages/Auth';
+
+// Skip the refetch on tab focus if data was loaded more recently than this.
+const VISIBILITY_REFETCH_MIN_MS = 60 * 1000;
+
 const App = () => {
     const [session, setSession] = useState(null);
     const [profile, setProfile] = useState(null);
@@ -6,6 +21,7 @@ const App = () => {
     const [authReady, setAuthReady] = useState(false);
     const [dataLoaded, setDataLoaded] = useState(false);
     const [loadError, setLoadError] = useState(null);
+    const lastLoadRef = useRef(0);
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data: { session } }) => {
@@ -26,6 +42,7 @@ const App = () => {
             const res = await api.getSemesters();
             setSemesters(res.data || []);
             setLoadError(null);
+            lastLoadRef.current = Date.now();
         } catch (err) {
             console.error(err);
             setLoadError(err.message || 'Failed to load your data.');
@@ -56,7 +73,7 @@ const App = () => {
             if (document.visibilityState === 'visible') {
                 supabase.auth.getSession().then(({ data: { session: newSession } }) => {
                     setSession(newSession);
-                    if (newSession) {
+                    if (newSession && Date.now() - lastLoadRef.current >= VISIBILITY_REFETCH_MIN_MS) {
                         loadData();
                     }
                 });
@@ -74,7 +91,7 @@ const App = () => {
     if (!session) return <Auth />;
 
     return (
-        <DataContext.Provider value={{ semesters, loadData, profile, session }}>
+        <DataContext.Provider value={{ semesters, loadData, updateSemesters: setSemesters, profile, setProfile, session }}>
             <BrowserRouter>
                 <Layout>
                     {loadError && (
