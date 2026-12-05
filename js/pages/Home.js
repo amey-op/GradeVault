@@ -1,6 +1,6 @@
 const Home = () => {
     const { semesters, profile } = useContext(DataContext);
-    const { cgpa, totalCredits } = useMemo(() => getCGPAMetrics(semesters), [semesters]);
+    const { cgpa, earnedCredits } = useMemo(() => getCGPAMetrics(semesters), [semesters]);
 
     const { topCourses, droppingCourses } = useMemo(() => {
         const allCourses = [];
@@ -32,7 +32,7 @@ const Home = () => {
         };
     }, [semesters]);
 
-    const sgpaOptions = {
+    const sgpaOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
@@ -40,7 +40,7 @@ const Home = () => {
             y: { grid: { color: 'rgba(255, 255, 255, 0.1)' }, ticks: { color: '#9ca3af' } },
             x: { grid: { color: 'rgba(255, 255, 255, 0.1)' }, ticks: { color: '#9ca3af' } }
         }
-    };
+    }), []);
 
     const fileInputRef = React.useRef(null);
     const { loadData } = useContext(DataContext);
@@ -53,24 +53,15 @@ const Home = () => {
     useEffect(() => {
         const fetchTemplates = async () => {
             try {
-                const res = await fetch('https://api.github.com/repos/amey-op/GradeVault/contents/JSON');
-                if (res.ok) {
-                    const data = await res.json();
-                    const parsedTemplates = [];
-                    data.forEach(file => {
-                        if (file.name.endsWith('.json')) {
-                            const match = file.name.match(/iiit_(.*?)_template\.json/);
-                            if (match && match[1]) {
-                                parsedTemplates.push({
-                                    name: file.name,
-                                    title: match[1].toUpperCase(),
-                                    url: file.download_url || `/JSON/${file.name}`
-                                });
-                            }
-                        }
-                    });
-                    setTemplates(parsedTemplates);
-                }
+                // Templates are served from this site; JSON/index.json lists them.
+                const res = await fetch('/JSON/index.json');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                setTemplates((data.templates || []).map(t => ({
+                    name: t.file,
+                    title: t.title,
+                    url: `/JSON/${t.file}`
+                })));
             } catch (err) {
                 console.error("Failed to load templates", err);
             }
@@ -135,31 +126,46 @@ const Home = () => {
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
                 setImporting(true);
+                const replace = importModeRef.current === 'replace';
+                const oldIds = semesters.map(s => s.id);
+                const createdIds = [];
                 try {
-                    if (importModeRef.current === 'replace') {
-                        for (let s of semesters) {
-                            await api.deleteSemester(s.id);
-                        }
-                    }
-
+                    // Insert the new data first; old semesters are only removed once this succeeded.
                     for (let s of json.semesters) {
                         const semRes = await api.createSemester({ name: s.name });
-                        if (semRes.data && semRes.data[0] && s.courses) {
-                            const semId = semRes.data[0].id;
-                            for (let c of s.courses) {
-                                await api.createCourse(semId, {
-                                    course_name: c.course_name,
-                                    course_code: c.course_code,
-                                    credits: parseFloat(c.credits) || 0,
-                                    grade: c.grade
-                                });
-                            }
+                        const semId = semRes.data && semRes.data[0] && semRes.data[0].id;
+                        if (!semId) throw new Error(`Could not create semester "${s.name}"`);
+                        createdIds.push(semId);
+                        if (s.courses && s.courses.length > 0) {
+                            await api.createCourses(semId, s.courses.map(c => ({
+                                course_name: c.course_name,
+                                course_code: c.course_code,
+                                credits: parseFloat(c.credits) || 0,
+                                grade: c.grade || null
+                            })));
                         }
                     }
-                    await loadData(true); // background refresh
+                } catch (err) {
+                    // Roll back the partial import so the user is left with their previous data.
+                    if (createdIds.length > 0) {
+                        try { await api.deleteSemesters(createdIds); } catch (cleanupErr) { console.error(cleanupErr); }
+                    }
+                    await loadData();
+                    setModalConfig({ open: true, title: 'Error', message: "Error importing: " + err.message + "\nYour existing data was not changed.", isAlert: true, confirmText: 'OK', onConfirm: () => setModalConfig(prev => ({...prev, open: false})) });
+                    setImporting(false);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                    return;
+                }
+
+                try {
+                    if (replace && oldIds.length > 0) {
+                        await api.deleteSemesters(oldIds);
+                    }
+                    await loadData();
                     setModalConfig({ open: true, title: 'Success', message: 'Template imported successfully!', isAlert: true, confirmText: 'OK', onConfirm: () => setModalConfig(prev => ({...prev, open: false})) });
                 } catch (err) {
-                    setModalConfig({ open: true, title: 'Error', message: "Error importing: " + err.message, isAlert: true, confirmText: 'OK', onConfirm: () => setModalConfig(prev => ({...prev, open: false})) });
+                    await loadData();
+                    setModalConfig({ open: true, title: 'Error', message: "The template was imported, but your old semesters could not be removed: " + err.message, isAlert: true, confirmText: 'OK', onConfirm: () => setModalConfig(prev => ({...prev, open: false})) });
                 } finally {
                     setImporting(false);
                     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -173,7 +179,9 @@ const Home = () => {
         try {
             setImporting(true);
             const res = await fetch(template.url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
+            if (!json.semesters || !Array.isArray(json.semesters)) throw new Error("Invalid template");
             setImporting(false);
             processImport(json);
         } catch (err) {
@@ -249,7 +257,7 @@ const Home = () => {
                     <div className="absolute inset-0 bg-gradient-to-br from-neonBlue/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <div className="relative z-10">
                         <div className="text-gray-400 font-medium mb-2">Total Credits</div>
-                        <div className="text-6xl font-black text-white">{totalCredits}</div>
+                        <div className="text-6xl font-black text-white">{earnedCredits}</div>
                         <div className="text-sm text-neonBlue mt-2 tracking-wide">EARNED</div>
                     </div>
                 </div>

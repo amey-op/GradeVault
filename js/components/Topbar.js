@@ -31,7 +31,18 @@ const TopbarProfile = () => {
             });
             return;
         }
-        await supabase.auth.updateUser({ password: passwordForm.newPassword });
+        const { error } = await supabase.auth.updateUser({ password: passwordForm.newPassword });
+        if (error) {
+            setModalConfig({
+                open: true,
+                title: 'Password Not Updated',
+                message: 'Could not update password: ' + error.message,
+                isAlert: true,
+                confirmText: 'OK',
+                onConfirm: () => setModalConfig(prev => ({ ...prev, open: false }))
+            });
+            return;
+        }
         setShowPasswordModal(false);
         setPasswordForm({ newPassword: '', confirmPassword: '' });
         setModalConfig({
@@ -52,13 +63,26 @@ const TopbarProfile = () => {
             confirmText: 'Delete Everything',
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
-                await supabase.from('semesters').delete().eq('user_id', session.user.id);
+                // Deletes the auth user server-side; profile, semesters, courses and assessments cascade.
+                const { error } = await supabase.rpc('delete_my_account');
+                if (error) {
+                    setModalConfig({
+                        open: true,
+                        title: 'Delete Failed',
+                        message: 'Could not delete your account: ' + error.message,
+                        isAlert: true,
+                        confirmText: 'OK',
+                        onConfirm: () => setModalConfig(prev => ({ ...prev, open: false }))
+                    });
+                    return;
+                }
                 await supabase.auth.signOut();
             }
         });
     };
 
-    if (!profile) return null;
+    // Fall back to the sign-in name if the profile row is missing, so Logout is always reachable.
+    const displayName = profile?.username || (session?.user?.email || '').split('@')[0] || 'User';
 
     return (
         <div className="relative">
@@ -75,9 +99,12 @@ const TopbarProfile = () => {
                     <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)}></div>
                     <div className="absolute right-0 mt-2 w-48 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-50 py-2 animate-fade-in flex flex-col">
                         <div className="px-4 py-2 border-b border-gray-800 text-xs text-gray-400 mb-1">
-                            Signed in as <span className="text-white font-bold block truncate">{profile.username}</span>
+                            Signed in as <span className="text-white font-bold block truncate">{displayName}</span>
                         </div>
-                        <button onClick={() => { setShowMenu(false); setShowUsernameModal(true); }} className="text-left px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-colors">Change Username</button>
+                        {/* Temporarily disabled: changing the username breaks login (the auth email is derived from it). */}
+                        <button disabled title="Coming soon" className="text-left px-4 py-2 text-sm text-gray-600 cursor-not-allowed">
+                            Change Username <span className="text-xs">(coming soon)</span>
+                        </button>
                         <button onClick={() => { setShowMenu(false); setShowPasswordModal(true); }} className="text-left px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-colors">Change Password</button>
                         <button onClick={() => { setShowMenu(false); handleDeleteAccount(); }} className="text-left px-4 py-2 text-sm text-red-500 hover:text-red-400 hover:bg-gray-800 transition-colors">Delete Account</button>
                         <div className="border-t border-gray-800 mt-1 pt-1">

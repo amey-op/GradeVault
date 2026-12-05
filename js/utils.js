@@ -47,15 +47,19 @@ const getSemesterMetrics = (courses) => {
 const getCGPAMetrics = (semesters) => {
     let totalPoints = 0;
     let totalCredits = 0;
+    let earnedCredits = 0;
     semesters.forEach(s => {
         s.courses.forEach(c => {
             if (c.grade) {
                 const points = getGradePoints(c.grade);
                 totalPoints += points * c.credits;
                 totalCredits += c.credits;
+                // TODO: confirm F handling against IIIT-H rules. For now an F still
+                // counts in the CGPA denominator (unchanged), but its credits are not "earned".
+                if (c.grade !== 'F') earnedCredits += c.credits;
             }
         });
     });
     const cgpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : 0;
-    return { cgpa, totalCredits };
+    return { cgpa, totalCredits, earnedCredits };
 };

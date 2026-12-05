@@ -48,27 +48,42 @@ const CourseView = () => {
         setCourseFormData(prev => ({ ...prev, [field]: value }));
     };
 
-    const handleCourseBlur = async () => {
-        await api.updateCourse(course.id, { ...course, ...courseFormData });
-        loadData();
+    const closeModal = () => setModalConfig(prev => ({ ...prev, open: false }));
+    const showAlert = (title, message) => setModalConfig({
+        open: true, title, message, isAlert: true, confirmText: 'OK', onConfirm: closeModal
+    });
+
+    const revertCourseForm = () => {
+        if (course) setCourseFormData({ course_name: course.course_name, course_code: course.course_code, credits: course.credits });
     };
 
-    if (!course) return <div className="p-8 text-gray-400">Loading course...</div>;
+    const handleCourseBlur = async () => {
+        const name = (courseFormData.course_name || '').trim();
+        const code = (courseFormData.course_code || '').trim();
+        const creditsRaw = String(courseFormData.credits ?? '').trim();
+        const credits = parseFloat(creditsRaw);
 
-    const { gained, lost, deviation, totalWeightage } = getCourseMetrics(course.assessments);
+        if (name === course.course_name && code === course.course_code && credits === course.credits) return;
 
-    const groupedAssessments = {};
-    course.assessments.forEach(ass => {
-        if (!groupedAssessments[ass.category]) {
-            groupedAssessments[ass.category] = [];
+        if (!name || !code || creditsRaw === '' || isNaN(credits) || credits < 0) {
+            revertCourseForm();
+            showAlert('Invalid value', 'Course name and code cannot be empty, and credits must be a number of 0 or more.');
+            return;
         }
-        groupedAssessments[ass.category].push(ass);
-    });
-    const categories = Object.keys(groupedAssessments).sort();
 
+        try {
+            await api.updateCourse(course.id, { ...course, course_name: name, course_code: code, credits });
+            await loadData();
+        } catch (err) {
+            revertCourseForm();
+            showAlert('Save failed', 'Could not save course: ' + err.message);
+        }
+    };
+
+    // All hooks must run before any early return so the hook order stays stable.
     const radarData = useMemo(() => {
         const catStats = {};
-        course.assessments.forEach(ass => {
+        (course ? course.assessments : []).forEach(ass => {
             if (!catStats[ass.category]) catStats[ass.category] = { gained: 0, total: 0 };
             catStats[ass.category].gained += (ass.marks_obtained / ass.max_marks) * ass.weightage;
             catStats[ass.category].total += ass.weightage;
@@ -87,8 +102,8 @@ const CourseView = () => {
             }]
         };
     }, [course]);
-    
-    const radarOptions = {
+
+    const radarOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         scales: {
@@ -100,16 +115,53 @@ const CourseView = () => {
             }
         },
         plugins: { legend: { display: false } }
-    };
+    }), []);
+
+    if (!course) {
+        return (
+            <div className="p-8 text-center text-gray-400 space-y-4">
+                <div className="text-xl font-bold text-white">Course not found</div>
+                <div>This course doesn't exist or was deleted.</div>
+                <Link to="/" className="inline-block text-neonEmerald hover:underline">Go to home</Link>
+            </div>
+        );
+    }
+
+    const { gained, lost, deviation, totalWeightage } = getCourseMetrics(course.assessments);
+
+    const groupedAssessments = {};
+    course.assessments.forEach(ass => {
+        if (!groupedAssessments[ass.category]) {
+            groupedAssessments[ass.category] = [];
+        }
+        groupedAssessments[ass.category].push(ass);
+    });
+    const categories = Object.keys(groupedAssessments).sort();
 
     const handleSave = async (e) => {
         e.preventDefault();
+
+        const weightage = parseFloat(formData.weightage);
+        const maxMarks = parseFloat(formData.max_marks);
+        const marksObtained = parseFloat(formData.marks_obtained);
+        const hasAvg = formData.average_marks !== "" && formData.average_marks !== null && formData.average_marks !== undefined;
+        const averageMarks = hasAvg ? parseFloat(formData.average_marks) : null;
+
+        let validationError = null;
+        if (isNaN(weightage) || weightage <= 0) validationError = 'Weightage must be a number greater than 0.';
+        else if (isNaN(maxMarks) || maxMarks <= 0) validationError = 'Max marks must be a number greater than 0.';
+        else if (isNaN(marksObtained) || marksObtained < 0 || marksObtained > maxMarks) validationError = `Marks obtained must be between 0 and ${maxMarks}.`;
+        else if (hasAvg && (isNaN(averageMarks) || averageMarks < 0 || averageMarks > maxMarks)) validationError = `Class average must be between 0 and ${maxMarks}.`;
+        if (validationError) {
+            showAlert('Invalid assessment', validationError);
+            return;
+        }
 
         let currentWeightage = 0;
         course.assessments.forEach(a => {
             if (a.id !== editingId) currentWeightage += a.weightage;
         });
-        if (currentWeightage + parseFloat(formData.weightage) > 100) {
+        if (currentWeightage + weightage > 100) {
             setModalConfig({
                 open: true,
                 title: 'Weightage Exceeded',
@@ -123,16 +175,21 @@ const CourseView = () => {
 
         const payload = {
             ...formData,
-            weightage: parseFloat(formData.weightage),
-            marks_obtained: parseFloat(formData.marks_obtained),
-            max_marks: parseFloat(formData.max_marks),
-            average_marks: formData.average_marks === "" ? null : parseFloat(formData.average_marks)
+            weightage,
+            marks_obtained: marksObtained,
+            max_marks: maxMarks,
+            average_marks: averageMarks
         };
 
-        if (editingId) {
-            await api.updateAssessment(editingId, payload);
-        } else {
-            await api.createAssessment(course.id, payload);
+        try {
+            if (editingId) {
+                await api.updateAssessment(editingId, payload);
+            } else {
+                await api.createAssessment(course.id, payload);
+            }
+        } catch (err) {
+            showAlert('Save failed', 'Could not save assessment: ' + err.message);
+            return;
         }
         setShowAddModal(false);
         setEditingId(null);
@@ -148,9 +205,14 @@ const CourseView = () => {
             message: 'Delete this course and all assessments?',
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
-                await api.deleteCourse(course.id);
-                loadData();
+                try {
+                    await api.deleteCourse(course.id);
+                } catch (err) {
+                    showAlert('Delete failed', 'Could not delete course: ' + err.message);
+                    return;
+                }
                 navigate(`/semester/${parentSem.id}`);
+                loadData();
             }
         });
     };
@@ -162,7 +224,12 @@ const CourseView = () => {
             message: 'Delete this assessment?',
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
-                await api.deleteAssessment(assId);
+                try {
+                    await api.deleteAssessment(assId);
+                } catch (err) {
+                    showAlert('Delete failed', 'Could not delete assessment: ' + err.message);
+                    return;
+                }
                 loadData();
             }
         });
@@ -241,8 +308,13 @@ const CourseView = () => {
                                         <button
                                             key={g}
                                             onClick={async () => {
-                                                await api.updateCourse(course.id, { ...course, grade: g === "N/A" ? null : g });
                                                 setShowGradeDropdown(false);
+                                                try {
+                                                    await api.updateCourse(course.id, { ...course, grade: g === "N/A" ? null : g });
+                                                } catch (err) {
+                                                    showAlert('Save failed', 'Could not update grade: ' + err.message);
+                                                    return;
+                                                }
                                                 await loadData();
                                             }}
                                             className={`py-3 rounded-lg text-2xl font-black hover:bg-gray-800 transition-colors ${course.grade === g || (!course.grade && g === 'N/A') ? 'bg-neonEmerald/20 text-neonEmerald border border-neonEmerald/50' : 'text-gray-300 border border-transparent'}`}

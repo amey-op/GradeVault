@@ -9,7 +9,7 @@
 
 ## What is GradeVault?
 
-GradeVault is a free grade tracker for college students. Add assessments, see your score vs class average, deviation, % lost/gained, per-course grade standing, semester stats, and CGPA prediction. Works on any device. Built specifically with IIIT Hyderabad students in mind but usable by anyone.
+GradeVault is a free grade tracker for college students. Add assessments, see your score vs class average, deviation, % lost/gained, per-course grade standing, semester stats, CGPA, and a what-if grade simulator. Works on any device. Built specifically with IIIT Hyderabad students in mind but usable by anyone.
 
 ## Features
 
@@ -18,7 +18,7 @@ GradeVault is a free grade tracker for college students. Add assessments, see yo
 * % lost and % gained per course
 * Per-course grade standing
 * Semester-wise performance summary
-* Live CGPA prediction including predicted grades for ongoing courses
+* Grade simulator: pick hypothetical grades for ungraded courses and see the resulting CGPA
 * One-click branch templates for IIIT Hyderabad — loads all semesters and courses with correct credits automatically
 * Custom JSON template import for any other college or branch
 * Works on phone, laptop, tablet
@@ -30,7 +30,7 @@ GradeVault is a free grade tracker for college students. Add assessments, see yo
 2. Go to Import Template → pick your branch (IIIT Hyderabad students) OR import your own JSON file (anyone else).
 3. All semesters and courses load automatically with correct credit values.
 4. Navigate to a course and add your assessments — name, category, marks obtained, max marks, weightage, and optionally the class average.
-5. Set your grade (confirmed or predicted) for each course.
+5. Set your grade for each course once it is announced.
 6. View per-course stats, semester summary, and overall CGPA on the dashboard.
 
 ## Custom Template Import
@@ -51,20 +51,19 @@ Anyone from any college can use GradeVault. You can import your own course struc
 }
 ```
 
-The IIIT Hyderabad templates for all branches are in the `/templates` folder (or `/JSON` in the repository) and can be used as a reference.
+The IIIT Hyderabad templates for all branches are in the `/JSON` folder of the repository and can be used as a reference.
 
 ## Tech Stack
 
 | Technology | Role |
 | :--- | :--- |
-| HTML + Vanilla JavaScript | Entire frontend — no framework, no build step |
+| React 18 (UMD build via CDN) | UI components, no build step |
 | JSX via Babel Standalone (CDN) | In-browser JSX compilation |
 | Tailwind CSS (CDN) | Styling and dark theme |
 | React Router DOM 6 (CDN) | Client-side routing |
 | Supabase | PostgreSQL database, authentication, row-level security |
 | Vercel | Static file hosting and global deployment |
 | Chart.js (CDN) | Data visualisation |
-| Lucide Icons (CDN) | Icon set |
 
 **Note:** There is no npm, no `node_modules`, no build step, and no bundler. Every dependency is included via a CDN script tag.
 

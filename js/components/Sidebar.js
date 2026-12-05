@@ -2,11 +2,21 @@ const Sidebar = ({ isOpen }) => {
     const { semesters, loadData } = useContext(DataContext);
     const [newSemName, setNewSemName] = useState("");
     const [showAddSem, setShowAddSem] = useState(false);
+    const [modalConfig, setModalConfig] = useState({ open: false, title: '', message: '', onConfirm: null, isAlert: false });
 
     const handleAddSem = async (e) => {
         e.preventDefault();
-        if (!newSemName) return;
-        await api.createSemester({ name: newSemName });
+        const name = newSemName.trim();
+        if (!name) return;
+        try {
+            await api.createSemester({ name });
+        } catch (err) {
+            setModalConfig({
+                open: true, title: 'Save failed', message: 'Could not add semester: ' + err.message,
+                isAlert: true, confirmText: 'OK', onConfirm: () => setModalConfig(prev => ({ ...prev, open: false }))
+            });
+            return;
+        }
         setNewSemName("");
         setShowAddSem(false);
         loadData();
@@ -43,6 +53,7 @@ const Sidebar = ({ isOpen }) => {
                     )}
                 </div>
             </div>
+            <ConfirmModal {...modalConfig} onCancel={() => setModalConfig(prev => ({ ...prev, open: false }))} />
         </div>
     );
 };

@@ -1,3 +1,5 @@
+const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/;
+
 const Auth = () => {
     const [isLogin, setIsLogin] = useState(true);
     const [username, setUsername] = useState('');
@@ -11,11 +13,15 @@ const Auth = () => {
         setError(null);
         setLoading(true);
         try {
-            const fakeEmail = `${username.toLowerCase().trim()}@gradevault.internal`;
+            const normalized = username.toLowerCase().trim();
+            const fakeEmail = `${normalized}@gradevault.internal`;
             if (isLogin) {
                 const { error } = await supabase.auth.signInWithPassword({ email: fakeEmail, password });
                 if (error) throw error;
             } else {
+                if (!USERNAME_PATTERN.test(normalized)) {
+                    throw new Error('Username must be 3-30 characters long and use only letters, numbers, "_" or ".".');
+                }
                 const { data, error } = await supabase.auth.signUp({ email: fakeEmail, password });
                 if (error) {
                     if (error.message.includes('User already registered')) {
@@ -24,7 +30,12 @@ const Auth = () => {
                     throw error;
                 }
                 if (data?.user) {
-                    await supabase.from('profiles').insert({ id: data.user.id, username });
+                    const { error: profileError } = await supabase.from('profiles').insert({ id: data.user.id, username: normalized });
+                    // A duplicate means the profile row already exists (e.g. created by a DB trigger).
+                    if (profileError && profileError.code !== '23505') console.error(profileError);
+                    // If sign-up returned a session the user is already logged in; the app
+                    // switches to the dashboard on its own, so don't tell them to log in.
+                    if (data.session) return;
                     setModalConfig({
                         open: true,
                         title: 'Signup Successful',
