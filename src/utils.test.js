@@ -83,3 +83,62 @@ describe('getCGPAMetrics', () => {
         expect(getCGPAMetrics([])).toEqual({ cgpa: 0, totalCredits: 0, earnedCredits: 0 });
     });
 });
+
+import { simulateCgpa, requiredAverage, gradeForPoints, weightageLeft } from './utils';
+
+describe('simulateCgpa', () => {
+    it('applies what-if grades to ungraded courses', () => {
+        const sems = [{ courses: [{ id: 1, grade: 'A', credits: 4 }, { id: 2, grade: null, credits: 4 }] }];
+        expect(simulateCgpa(sems, {})).toBe('10.00');
+        expect(simulateCgpa(sems, { 2: 'B' })).toBe('9.00');
+        expect(simulateCgpa([{ courses: [] }], {})).toBeNull();
+    });
+});
+
+describe('requiredAverage (what do I need?)', () => {
+    const sems = [
+        { courses: [{ grade: 'B', credits: 4 }, { grade: 'F', credits: 2 }] },
+        { courses: [{ grade: null, credits: 4 }, { grade: null, credits: 2 }] }
+    ];
+    it('computes the average the ungraded credits need', () => {
+        // graded: 8*4 + 0*2 = 32 over 6; target 8 over 12 credits needs 96 -> 64 / 6 ungraded
+        const r = requiredAverage(sems, 8);
+        expect(r.ungradedCredits).toBe(6);
+        expect(r.required).toBeCloseTo(64 / 6);
+        expect(r.status).toBe('impossible');
+    });
+    it('reports a reachable target with the lowest letter grade that gets there', () => {
+        const r = requiredAverage(sems, 6);
+        expect(r.required).toBeCloseTo((72 - 32) / 6);
+        expect(r.status).toBe('possible');
+        expect(r.grade).toBe('B-');
+    });
+    it('reports a target that is already met', () => {
+        expect(requiredAverage(sems, 2).status).toBe('already');
+    });
+    it('handles no ungraded credits and decimal credits', () => {
+        expect(requiredAverage([{ courses: [{ grade: 'A', credits: 4 }] }], 9).status).toBe('no-ungraded');
+        const r = requiredAverage([{ courses: [{ grade: 'A', credits: 1.5 }, { grade: null, credits: 1.5 }] }], 9);
+        expect(r.required).toBeCloseTo(8);
+        expect(r.grade).toBe('B');
+    });
+});
+
+describe('gradeForPoints', () => {
+    it('returns the lowest grade reaching the points', () => {
+        expect(gradeForPoints(7.2)).toBe('B');
+        expect(gradeForPoints(7)).toBe('B-');
+        expect(gradeForPoints(0)).toBe('F');
+        expect(gradeForPoints(10.5)).toBeNull();
+    });
+});
+
+describe('weightageLeft', () => {
+    it('subtracts used weightage, ignoring the one being edited', () => {
+        const list = [{ id: 1, weightage: 30 }, { id: 2, weightage: 25.5 }];
+        expect(weightageLeft(list)).toBe(44.5);
+        expect(weightageLeft(list, 2)).toBe(70);
+        expect(weightageLeft([])).toBe(100);
+        expect(weightageLeft([{ id: 1, weightage: 120 }])).toBe(0);
+    });
+});

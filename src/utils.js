@@ -63,3 +63,60 @@ export const getCGPAMetrics = (semesters) => {
     const cgpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : 0;
     return { cgpa, totalCredits, earnedCredits };
 };
+
+export const GRADES = ['A', 'A-', 'B', 'B-', 'C', 'C-', 'D', 'F'];
+
+// CGPA if some ungraded courses got the given grades ({ [courseId]: grade }).
+export const simulateCgpa = (semesters, overrides) => {
+    let totalPts = 0;
+    let totalCrs = 0;
+    semesters.forEach(s => {
+        (s.courses || []).forEach(c => {
+            const grade = overrides[c.id] || c.grade;
+            if (grade) {
+                totalPts += getGradePoints(grade) * c.credits;
+                totalCrs += c.credits;
+            }
+        });
+    });
+    return totalCrs > 0 ? (totalPts / totalCrs).toFixed(2) : null;
+};
+
+// "What do I need?": the average grade points the ungraded credits must reach for the
+// overall CGPA to hit `target`. Uses the same maths as getCGPAMetrics (F counts in the denominator).
+export const requiredAverage = (semesters, target) => {
+    let points = 0;
+    let gradedCredits = 0;
+    let ungradedCredits = 0;
+    semesters.forEach(s => {
+        (s.courses || []).forEach(c => {
+            const credits = Number(c.credits) || 0;
+            if (c.grade) {
+                points += getGradePoints(c.grade) * credits;
+                gradedCredits += credits;
+            } else {
+                ungradedCredits += credits;
+            }
+        });
+    });
+    if (ungradedCredits <= 0) {
+        return { ungradedCredits: 0, required: null, status: 'no-ungraded' };
+    }
+    const required = (target * (gradedCredits + ungradedCredits) - points) / ungradedCredits;
+    let status = 'possible';
+    if (required <= 0) status = 'already';
+    else if (required > 10) status = 'impossible';
+    return { ungradedCredits, required, status, grade: status === 'possible' ? gradeForPoints(required) : null };
+};
+
+// Lowest letter grade whose points reach `points` (null if none).
+export const gradeForPoints = (points) => {
+    const reaching = GRADES.filter(g => getGradePoints(g) >= points - 1e-9);
+    return reaching.length ? reaching[reaching.length - 1] : null;
+};
+
+// Weightage not yet used by a course's assessments (ignoring the one being edited).
+export const weightageLeft = (assessments, editingId = null) => {
+    const used = (assessments || []).reduce((sum, a) => (a.id === editingId ? sum : sum + (Number(a.weightage) || 0)), 0);
+    return Math.max(0, Math.round((100 - used) * 100) / 100);
+};
