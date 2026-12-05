@@ -91,7 +91,7 @@ const App = () => {
     if (!session) return <Auth />;
 
     return (
-        <DataContext.Provider value={{ semesters, loadData, updateSemesters: setSemesters, profile, session }}>
+        <DataContext.Provider value={{ semesters, loadData, updateSemesters: setSemesters, profile, setProfile, session }}>
             <BrowserRouter>
                 <Layout>
                     {loadError && (

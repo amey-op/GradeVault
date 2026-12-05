@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../api';
 import ConfirmModal from '../components/ConfirmModal';
-
-const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/;
+import { normalizeUsername, validateUsername } from '../username';
 
 const Auth = () => {
     const [isLogin, setIsLogin] = useState(true);
@@ -17,15 +16,14 @@ const Auth = () => {
         setError(null);
         setLoading(true);
         try {
-            const normalized = username.toLowerCase().trim();
+            const normalized = normalizeUsername(username);
             const fakeEmail = `${normalized}@gradevault.internal`;
             if (isLogin) {
                 const { error } = await supabase.auth.signInWithPassword({ email: fakeEmail, password });
                 if (error) throw error;
             } else {
-                if (!USERNAME_PATTERN.test(normalized)) {
-                    throw new Error('Username must be 3-30 characters long and use only letters, numbers, "_" or ".".');
-                }
+                const usernameError = validateUsername(normalized);
+                if (usernameError) throw new Error(usernameError);
                 const { data, error } = await supabase.auth.signUp({ email: fakeEmail, password });
                 if (error) {
                     if (error.message.includes('User already registered')) {
