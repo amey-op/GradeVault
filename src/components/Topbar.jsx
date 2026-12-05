@@ -1,3 +1,11 @@
+import { useState, useEffect, useContext } from 'react';
+import ReactDOM from 'react-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { DataContext } from '../context';
+import { supabase } from '../api';
+import Icons from './Icons';
+import ConfirmModal from './ConfirmModal';
+
 const TopbarProfile = () => {
     const { profile, session } = useContext(DataContext);
     const [showMenu, setShowMenu] = useState(false);
@@ -188,3 +196,5 @@ const Topbar = ({ sidebarOpen, setSidebarOpen }) => {
         </div>
     );
 };
+
+export default Topbar;

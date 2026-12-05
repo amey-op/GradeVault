@@ -1,9 +1,9 @@
-const getGradePoints = (grade) => {
+export const getGradePoints = (grade) => {
     const mapping = { 'A': 10, 'A-': 9, 'B': 8, 'B-': 7, 'C': 6, 'C-': 5, 'D': 4, 'F': 0 };
     return mapping[grade] || 0;
 };
 
-const getCourseMetrics = (assessments) => {
+export const getCourseMetrics = (assessments) => {
     let gained = 0;
     let avgGained = 0;
     let totalWeightage = 0;
@@ -30,7 +30,7 @@ const getCourseMetrics = (assessments) => {
     return { gained, lost, avgGained, deviation, totalWeightage };
 };
 
-const getSemesterMetrics = (courses) => {
+export const getSemesterMetrics = (courses) => {
     let totalPoints = 0;
     let totalCredits = 0;
     courses.forEach(c => {
@@ -44,7 +44,7 @@ const getSemesterMetrics = (courses) => {
     return { sgpa, totalCredits };
 };
 
-const getCGPAMetrics = (semesters) => {
+export const getCGPAMetrics = (semesters) => {
     let totalPoints = 0;
     let totalCredits = 0;
     let earnedCredits = 0;

@@ -1,3 +1,5 @@
+import ReactDOM from 'react-dom';
+
 const ConfirmModal = ({ open, title, message, customBody, onConfirm, onCancel, confirmText = "Confirm", cancelText = "Cancel", isAlert = false }) => {
     if (!open) return null;
     return ReactDOM.createPortal(
@@ -20,3 +22,5 @@ const ConfirmModal = ({ open, title, message, customBody, onConfirm, onCancel, c
         document.body
     );
 };
+
+export default ConfirmModal;

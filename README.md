@@ -51,25 +51,35 @@ Anyone from any college can use GradeVault. You can import your own course struc
 }
 ```
 
-The IIIT Hyderabad templates for all branches are in the `/JSON` folder of the repository and can be used as a reference.
+The IIIT Hyderabad templates for all branches are in the `public/JSON` folder of the repository and can be used as a reference.
 
 ## Tech Stack
 
 | Technology | Role |
 | :--- | :--- |
-| React 18 (UMD build via CDN) | UI components, no build step |
-| JSX via Babel Standalone (CDN) | In-browser JSX compilation |
-| Tailwind CSS (CDN) | Styling and dark theme |
-| React Router DOM 6 (CDN) | Client-side routing |
+| React 18 + React Router 6 | UI and client-side routing |
+| Vite | Dev server and production build |
+| Tailwind CSS 3 (compiled) | Styling and dark theme |
+| Chart.js | Data visualisation (only the line and radar pieces are bundled) |
 | Supabase | PostgreSQL database, authentication, row-level security |
-| Vercel | Static file hosting and global deployment |
-| Chart.js (CDN) | Data visualisation |
+| Vitest | Unit tests for the grade maths |
+| Vercel | Static hosting and deployment |
 
-**Note:** There is no npm, no `node_modules`, no build step, and no bundler. Every dependency is included via a CDN script tag.
+## Local Development
+
+```bash
+npm install
+cp .env.example .env   # optional: point at your own Supabase project
+npm run dev            # http://localhost:5173
+npm test               # unit tests
+npm run build          # production build in dist/
+```
+
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configure the Supabase project. If they are not set, the app falls back to the GradeVault project values in `src/api.js`.
 
 ## How It's Deployed
 
-The frontend is just static files — `index.html` and JS files — pushed to GitHub. Vercel watches the repo and auto-deploys on every push within seconds. A `vercel.json` file handles SPA routing so page reloads don't 404. Supabase provides the database and auth — no server to manage or pay for.
+Vercel builds the app with `npm run build` and serves the `dist/` folder on every push. `vercel.json` sets the SPA rewrite (so page reloads don't 404), the security headers and the Content-Security-Policy. The IIIT templates live in `public/JSON` and are served as static files. Supabase provides the database and auth; there is no server to manage.
 
 ## Data Model
 

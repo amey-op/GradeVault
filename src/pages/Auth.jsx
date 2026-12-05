@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { supabase } from '../api';
+import ConfirmModal from '../components/ConfirmModal';
+
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/;
 
 const Auth = () => {
@@ -88,3 +92,5 @@ const Auth = () => {
         </div>
     );
 };
+
+export default Auth;
