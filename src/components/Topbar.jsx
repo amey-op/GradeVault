@@ -71,12 +71,13 @@ const TopbarProfile = () => {
             confirmText: 'Delete Everything',
             onConfirm: async () => {
                 setModalConfig(prev => ({ ...prev, open: false }));
-                const { error } = await supabase.from('semesters').delete().eq('user_id', session.user.id);
+                // Deletes the auth user server-side; profile, semesters, courses and assessments cascade.
+                const { error } = await supabase.rpc('delete_my_account');
                 if (error) {
                     setModalConfig({
                         open: true,
                         title: 'Delete Failed',
-                        message: 'Could not delete your data: ' + error.message,
+                        message: 'Could not delete your account: ' + error.message,
                         isAlert: true,
                         confirmText: 'OK',
                         onConfirm: () => setModalConfig(prev => ({ ...prev, open: false }))
