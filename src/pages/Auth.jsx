@@ -3,7 +3,6 @@ import { supabase } from '../api';
 import Button from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import ThemeToggle from '../components/ThemeToggle';
-import Icons from '../components/Icons';
 import { cx } from '../components/ui/cx';
 
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/;
@@ -58,35 +57,17 @@ const Auth = () => {
     };
 
     return (
-        <div className="min-h-screen grid lg:grid-cols-2">
-            <div className="hidden lg:flex flex-col justify-between p-12 bg-surface border-r border-line">
-                <div className="flex items-center gap-2">
-                    <span className="h-9 w-9 rounded-lg bg-accent text-accent-fg flex items-center justify-center font-bold">GV</span>
-                    <span className="text-lg font-semibold">GradeVault</span>
-                </div>
-                <div className="max-w-md">
-                    <h1 className="text-4xl font-semibold tracking-tight leading-tight">Know where you stand, every assessment of the semester.</h1>
-                    <ul className="mt-8 space-y-3 text-muted">
-                        {['Load your branch template in one click', 'Track marks, weightage and class average', 'See your SGPA, CGPA and what you need next'].map(t => (
-                            <li key={t} className="flex items-center gap-3"><span className="text-accent"><Icons.Check size={18} /></span>{t}</li>
-                        ))}
-                    </ul>
-                </div>
-                <p className="text-sm text-muted">Built for IIIT Hyderabad students, usable by anyone.</p>
-            </div>
-
-            <div className="flex flex-col">
-                <div className="flex justify-end p-4"><ThemeToggle showLabels={false} /></div>
-                <div className="flex-1 flex items-center justify-center px-4 pb-16">
-                    <div className="w-full max-w-sm">
-                        <div className="lg:hidden flex items-center gap-2 mb-8">
-                            <span className="h-9 w-9 rounded-lg bg-accent text-accent-fg flex items-center justify-center font-bold">GV</span>
-                            <span className="text-lg font-semibold">GradeVault</span>
-                        </div>
-                        <h2 className="text-2xl font-semibold tracking-tight">{isLogin ? 'Welcome back' : 'Create your account'}</h2>
-                        <p className="text-sm text-muted mt-1">{isLogin ? 'Log in with your username.' : 'Just a username and password, no email needed.'}</p>
-
-                        <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 p-1 rounded-lg bg-surface-2 border border-line">
+        <div className="min-h-screen flex flex-col">
+            <div className="flex justify-end p-4"><ThemeToggle showLabels={false} /></div>
+            <div className="flex-1 flex items-center justify-center px-4 pb-16">
+                <div className="w-full max-w-sm">
+                    <div className="flex flex-col items-center text-center mb-8">
+                        <span className="h-11 w-11 rounded-xl bg-accent text-accent-fg flex items-center justify-center font-bold">GV</span>
+                        <h1 className="mt-4 text-2xl font-semibold tracking-tight">GradeVault</h1>
+                        <p className="text-sm text-muted mt-1">{isLogin ? 'Log in with your username.' : 'Create an account with a username and password.'}</p>
+                    </div>
+                    <div className="bg-surface border border-line rounded-card shadow-card p-6">
+                        <div role="tablist" aria-label="Account" className="grid grid-cols-2 p-1 rounded-lg bg-surface-2 border border-line">
                             {[['Log in', true], ['Sign up', false]].map(([label, login]) => (
                                 <button key={label} role="tab" aria-selected={isLogin === login} onClick={() => switchMode(login)}
                                     className={cx('h-8 rounded-md text-sm font-medium transition-colors', isLogin === login ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
