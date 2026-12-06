@@ -67,10 +67,20 @@
     50% { opacity: 1; }
     100% { opacity: 0.55; }
 }
+@keyframes menuDown {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes menuUp {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+.animate-menu-down { animation: menuDown 0.14s ease-out both; transform-origin: top; }
+.animate-menu-up { animation: menuUp 0.14s ease-out both; transform-origin: bottom; }
 .animate-fade-in { animation: fadeIn 0.15s ease-out both; }
 .animate-slide-up { animation: slideUp 0.18s ease-out both; }
 .animate-shimmer { animation: shimmer 1.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-    .animate-fade-in, .animate-slide-up, .animate-shimmer { animation: none; }
+    .animate-fade-in, .animate-slide-up, .animate-shimmer, .animate-menu-down, .animate-menu-up { animation: none; }
 }

@@ -9,12 +9,11 @@ export const Input = forwardRef(({ className, invalid, ...rest }, ref) => (
     <input ref={ref} className={cx(control, width(className), invalid && 'border-danger focus:border-danger focus:ring-danger/25', className)} aria-invalid={invalid || undefined} {...rest} />
 ));
 
-export const Select = forwardRef(({ className, children, invalid, ...rest }, ref) => (
-    <select ref={ref} className={cx(control, width(className), 'pr-8 cursor-pointer', className)} {...rest}>{children}</select>
-));
+// Custom animated dropdown with the native <select> API.
+export { default as Select } from './Select';
 
 // Full width unless the caller sets a width.
-const width = (className) => (/(^|s)!?w-/.test(className || '') ? '' : 'w-full');
+const width = (className) => (/(^|\s)!?w-/.test(className || '') ? '' : 'w-full');
 
 // Label + control + hint/error, wired up with ids for screen readers.
 export const Field = ({ label, hint, error, children, className, labelHidden }) => {
