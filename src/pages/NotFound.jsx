@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { EmptyState } from '../components/ui/Misc';
 import Icons from '../components/Icons';
 

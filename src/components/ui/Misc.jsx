@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Icons from '../Icons';
 import { cx } from './cx';
 

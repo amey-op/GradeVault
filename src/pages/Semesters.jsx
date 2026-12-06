@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { DataContext } from '../context';
 import AddSemesterForm from '../components/AddSemesterForm';
 import LoadErrorBanner from '../components/LoadErrorBanner';

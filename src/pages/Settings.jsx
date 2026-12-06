@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { DataContext } from '../context';
 import { api, supabase } from '../api';
 import { normalizeUsername, validateUsername } from '../username';
