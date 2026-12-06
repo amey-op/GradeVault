@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { DataContext } from '../context';
 import { importSemesters } from '../importer';
 import { isValidTemplate, summarizeTemplate, defaultSelection, applySelection } from '../template';

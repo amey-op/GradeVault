@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import { DataContext } from '../context';
 import { useTheme, cssVar } from '../theme';
 import { defaultPlanIndex, getCGPAMetrics, getGradePoints, getSemesterMetrics, requiredAverage, simulateCgpa } from '../utils';

@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, useLocation } from 'react-router';
 import { DataContext } from '../../context';
 import { findCurrentSemester } from '../../prefs';
 import AddSemesterForm from '../AddSemesterForm';

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router';
 import { DataContext } from '../context';
 import { api } from '../api';
 import { getSemesterMetrics, getCourseMetrics } from '../utils';
