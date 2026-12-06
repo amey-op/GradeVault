@@ -2,7 +2,7 @@ import { useContext, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DataContext } from '../context';
 import { useTheme, cssVar } from '../theme';
-import { getCGPAMetrics, getGradePoints, getSemesterMetrics, requiredAverage, simulateCgpa } from '../utils';
+import { defaultPlanIndex, getCGPAMetrics, getGradePoints, getSemesterMetrics, requiredAverage, simulateCgpa } from '../utils';
 import { findCurrentSemester, getSkippedOnboarding, setCurrentSemesterName } from '../prefs';
 import AppShell from '../components/layout/AppShell';
 import Welcome from './Welcome';
@@ -25,32 +25,60 @@ const CourseRow = ({ c }) => (
     </Link>
 );
 
-const WhatDoINeed = ({ semesters, cgpa }) => {
+const WhatDoINeed = ({ semesters, cgpa, currentName }) => {
     const [target, setTarget] = useState(() => {
         const n = parseFloat(cgpa);
         return n ? String(Math.min(10, Math.round((n + 0.5) * 10) / 10)) : '8';
     });
     const [whatIf, setWhatIf] = useState({});
+    // Semesters that still have ungraded courses, as plan-up-to options.
+    const planOptions = useMemo(() => semesters
+        .map((s, i) => ({ i, name: s.name, open: s.courses.some(c => !c.grade) }))
+        .filter(o => o.open), [semesters]);
+    const lastOpen = planOptions.length ? planOptions[planOptions.length - 1].i : -1;
+    const [planChoice, setPlanChoice] = useState(null);
+    const planIndex = planChoice !== null && planOptions.some(o => o.i === planChoice)
+        ? planChoice
+        : defaultPlanIndex(semesters, currentName);
+    const planName = semesters[planIndex]?.name;
     const t = parseFloat(target);
     const validTarget = !isNaN(t) && t > 0 && t <= 10;
-    const result = useMemo(() => (validTarget ? requiredAverage(semesters, t) : null), [semesters, t, validTarget]);
+    const anyWhatIf = Object.values(whatIf).some(Boolean);
+    const result = useMemo(
+        () => (validTarget && planIndex >= 0 ? requiredAverage(semesters, t, { upToIndex: planIndex, overrides: whatIf }) : null),
+        [semesters, t, validTarget, planIndex, whatIf]
+    );
     const ungraded = useMemo(() => semesters.flatMap(s => s.courses.filter(c => !c.grade).map(c => ({ ...c, semName: s.name }))), [semesters]);
     const simulated = useMemo(() => simulateCgpa(semesters, whatIf), [semesters, whatIf]);
-    const anyWhatIf = Object.values(whatIf).some(Boolean);
 
+    const when = planIndex === lastOpen && planOptions.length > 1 ? 'by the end of your degree' : <>after <strong className="text-fg">{planName}</strong></>;
+    const whatIfNote = anyWhatIf ? ' (counting your what-if grades below)' : '';
     let message = null;
     if (!validTarget) message = <span className="text-danger">Enter a target between 0 and 10.</span>;
-    else if (result.status === 'no-ungraded') message = 'All your courses are graded. Add upcoming courses to plan ahead.';
-    else if (result.status === 'already') message = <>You'll reach <strong className="text-fg">{t.toFixed(2)}</strong> even with an F in every remaining course.</>;
-    else if (result.status === 'impossible') message = <>Not reachable with your remaining <strong className="text-fg">{result.ungradedCredits}</strong> credits: you'd need an average of {result.required.toFixed(2)}.</>;
-    else message = <>Average <strong className="text-fg">{result.required.toFixed(2)}</strong> grade points across your remaining <strong className="text-fg">{result.ungradedCredits}</strong> credits: at least <strong className="text-accent">{result.grade}</strong> in each.</>;
+    else if (!result || result.status === 'no-ungraded') message = 'No ungraded courses left to plan for. Add upcoming courses, or clear a what-if grade.';
+    else if (result.status === 'already') message = <>Your CGPA stays at or above <strong className="text-fg">{t.toFixed(2)}</strong> {when} even with an F in every remaining course{whatIfNote}.</>;
+    else if (result.status === 'impossible') message = <>A CGPA of {t.toFixed(2)} {when} isn't reachable: the remaining <strong className="text-fg">{result.ungradedCredits}</strong> credits would need an average of {result.required.toFixed(2)}, above the maximum of 10{whatIfNote}.</>;
+    else message = <>For a CGPA of <strong className="text-fg">{t.toFixed(2)}</strong> {when}, your <strong className="text-fg">{result.ungradedCredits}</strong> ungraded credits need an average of <strong className="text-fg">{result.required.toFixed(2)}</strong> grade points{whatIfNote}. For example, <strong className="text-accent">{result.grade}</strong> or better in every course gets you there.</>;
 
     return (
         <Card>
-            <CardHeader title="What do I need?" description="Work out what your ungraded courses need for a target CGPA." />
-            <Field label="Target CGPA">
-                {(p) => <Input {...p} type="number" inputMode="decimal" min="0" max="10" step="0.1" value={target} onChange={e => setTarget(e.target.value)} className="w-32" />}
-            </Field>
+            <CardHeader title="What do I need?" description="Pick a target CGPA and when you want to reach it. Only ungraded courses up to that semester count." />
+            <div className="flex flex-wrap gap-3 items-end">
+                <Field label="Target CGPA">
+                    {(p) => <Input {...p} type="number" inputMode="decimal" min="0" max="10" step="0.1" value={target} onChange={e => setTarget(e.target.value)} className="w-32" />}
+                </Field>
+                {planOptions.length > 0 && (
+                    <Field label="By the end of">
+                        {(p) => (
+                            <Select {...p} value={planIndex} onChange={e => setPlanChoice(Number(e.target.value))} className="w-56">
+                                {planOptions.map(o => (
+                                    <option key={o.i} value={o.i}>{o.i === lastOpen && planOptions.length > 1 ? `${o.name} (end of degree)` : o.name}</option>
+                                ))}
+                            </Select>
+                        )}
+                    </Field>
+                )}
+            </div>
             <p className="mt-3 text-sm text-muted" aria-live="polite">{message}</p>
 
             {ungraded.length > 0 && (
@@ -202,7 +230,7 @@ const DashboardContent = () => {
                     </div>
 
                     <div className="grid lg:grid-cols-2 gap-6">
-                        <WhatDoINeed semesters={semesters} cgpa={cgpa} />
+                        <WhatDoINeed semesters={semesters} cgpa={cgpa} currentName={findCurrentSemester(semesters, userId)?.name} />
                         <div className="grid gap-6">
                             <Card padded={false}>
                                 <div className="px-4 pt-4 pb-2"><h2 className="text-base font-semibold">Top courses</h2></div>

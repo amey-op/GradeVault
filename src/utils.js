@@ -82,19 +82,25 @@ export const simulateCgpa = (semesters, overrides) => {
     return totalCrs > 0 ? (totalPts / totalCrs).toFixed(2) : null;
 };
 
-// "What do I need?": the average grade points the ungraded credits must reach for the
-// overall CGPA to hit `target`. Uses the same maths as getCGPAMetrics (F counts in the denominator).
-export const requiredAverage = (semesters, target) => {
+// "What do I need?": the average grade points that the ungraded courses in scope must
+// reach for the CGPA to hit `target` once they are graded. Uses the same maths as
+// getCGPAMetrics (F counts in the denominator).
+//   upToIndex: only ungraded courses in semesters[0..upToIndex] count (CGPA at the end of
+//              that semester); later ungraded courses are left out. Default: all semesters.
+//   overrides: what-if grades ({ [courseId]: grade }) treated as if already graded.
+export const requiredAverage = (semesters, target, { upToIndex = Infinity, overrides = {} } = {}) => {
     let points = 0;
     let gradedCredits = 0;
     let ungradedCredits = 0;
-    semesters.forEach(s => {
+    semesters.forEach((s, i) => {
         (s.courses || []).forEach(c => {
             const credits = Number(c.credits) || 0;
-            if (c.grade) {
-                points += getGradePoints(c.grade) * credits;
+            // What-if grades only count for courses inside the plan window.
+            const grade = c.grade || (i <= upToIndex ? overrides[c.id] : null);
+            if (grade) {
+                points += getGradePoints(grade) * credits;
                 gradedCredits += credits;
-            } else {
+            } else if (i <= upToIndex) {
                 ungradedCredits += credits;
             }
         });
@@ -105,8 +111,17 @@ export const requiredAverage = (semesters, target) => {
     const required = (target * (gradedCredits + ungradedCredits) - points) / ungradedCredits;
     let status = 'possible';
     if (required <= 0) status = 'already';
-    else if (required > 10) status = 'impossible';
+    else if (required > 10 + 1e-9) status = 'impossible';
     return { ungradedCredits, required, status, grade: status === 'possible' ? gradeForPoints(required) : null };
+};
+
+// Index of the semester to plan for by default: the chosen current semester if it still
+// has ungraded courses, otherwise the first semester that has any. -1 if none.
+export const defaultPlanIndex = (semesters, currentName) => {
+    const hasUngraded = (s) => (s.courses || []).some(c => !c.grade);
+    const cur = semesters.findIndex(s => s.name === currentName);
+    if (cur >= 0 && hasUngraded(semesters[cur])) return cur;
+    return semesters.findIndex(hasUngraded);
 };
 
 // Lowest letter grade whose points reach `points` (null if none).

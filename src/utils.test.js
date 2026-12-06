@@ -84,7 +84,7 @@ describe('getCGPAMetrics', () => {
     });
 });
 
-import { simulateCgpa, requiredAverage, gradeForPoints, weightageLeft } from './utils';
+import { simulateCgpa, requiredAverage, gradeForPoints, weightageLeft, defaultPlanIndex } from './utils';
 
 describe('simulateCgpa', () => {
     it('applies what-if grades to ungraded courses', () => {
@@ -121,6 +121,43 @@ describe('requiredAverage (what do I need?)', () => {
         const r = requiredAverage([{ courses: [{ grade: 'A', credits: 1.5 }, { grade: null, credits: 1.5 }] }], 9);
         expect(r.required).toBeCloseTo(8);
         expect(r.grade).toBe('B');
+    });
+});
+
+describe('requiredAverage scope and what-if', () => {
+    // Sem 1 graded: A(10) x 4 credits. Sem 2: two ungraded 4-credit courses. Sem 3: one ungraded 20-credit course.
+    const sems = [
+        { courses: [{ id: 1, grade: 'A', credits: 4 }] },
+        { courses: [{ id: 2, grade: null, credits: 4 }, { id: 3, grade: null, credits: 4 }] },
+        { courses: [{ id: 4, grade: null, credits: 20 }] }
+    ];
+    it('plans only up to the chosen semester', () => {
+        // target 9 after sem 2: 9 * 12 = 108, have 40 -> 68 / 8 = 8.5
+        const r = requiredAverage(sems, 9, { upToIndex: 1 });
+        expect(r.ungradedCredits).toBe(8);
+        expect(r.required).toBeCloseTo(8.5);
+        expect(r.grade).toBe('A-');
+    });
+    it('plans to the end of the degree by default', () => {
+        // 9 * 32 = 288, have 40 -> 248 / 28
+        const r = requiredAverage(sems, 9);
+        expect(r.ungradedCredits).toBe(28);
+        expect(r.required).toBeCloseTo(248 / 28);
+    });
+    it('counts what-if grades as graded', () => {
+        // course 2 = B(8): have 72 over 8; target 9 after sem 2 -> 108 - 72 = 36 / 4 = 9
+        const r = requiredAverage(sems, 9, { upToIndex: 1, overrides: { 2: 'B' } });
+        expect(r.ungradedCredits).toBe(4);
+        expect(r.required).toBeCloseTo(9);
+        expect(r.grade).toBe('A-');
+    });
+    it('treats exactly 10 as reachable', () => {
+        expect(requiredAverage(sems, 10, { upToIndex: 1 }).status).toBe('possible');
+    });
+    it('picks the current semester, else the first with ungraded courses', () => {
+        expect(defaultPlanIndex(sems, 'nope')).toBe(1);
+        expect(defaultPlanIndex([{ name: 'S1', courses: [] }, { name: 'S2', courses: [{ grade: null }] }, { name: 'S3', courses: [{ grade: null }] }], 'S3')).toBe(2);
+        expect(defaultPlanIndex([{ name: 'S1', courses: [{ grade: 'A' }] }], 'S1')).toBe(-1);
     });
 });
 
