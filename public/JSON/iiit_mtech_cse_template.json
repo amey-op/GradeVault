@@ -1,0 +1,114 @@
+{
+  "template_name": "M.Tech CSE",
+  "branch": "M.Tech CSE",
+  "college": "IIIT Hyderabad",
+  "source": "https://iiit.ac.in/m-tech-in-computer-science-and-engineering/",
+  "note": "Semester 1 courses are fixed. Semesters 2-4 list the official slots; rename each to the course you take.",
+  "semesters": [
+    {
+      "name": "Semester 1",
+      "courses": [
+        {
+          "course_name": "Data Structures & Algorithms for Problem Solving",
+          "course_code": "",
+          "credits": 6
+        },
+        {
+          "course_name": "Maths for Computer Science 1 - Probability & Statistics",
+          "course_code": "",
+          "credits": 2
+        },
+        {
+          "course_name": "Maths for Computer Science 2 - Linear Algebra",
+          "course_code": "",
+          "credits": 2
+        },
+        {
+          "course_name": "Software Systems Development",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Advanced Operating Systems",
+          "course_code": "",
+          "credits": 4
+        }
+      ]
+    },
+    {
+      "name": "Semester 2",
+      "courses": [
+        {
+          "course_name": "Bouquet Core 1",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Bouquet Core 2",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Area Elective 1",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Breadth Elective / Project / Independent Study",
+          "course_code": "",
+          "credits": 4
+        }
+      ]
+    },
+    {
+      "name": "Semester 3",
+      "courses": [
+        {
+          "course_name": "Bouquet Core 3",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Bouquet Core 4",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Area Elective 2",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Open Elective / Project / Independent Study 1",
+          "course_code": "",
+          "credits": 4
+        }
+      ]
+    },
+    {
+      "name": "Semester 4",
+      "courses": [
+        {
+          "course_name": "Area Elective 3",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Area Elective 4",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Area Elective 5",
+          "course_code": "",
+          "credits": 4
+        },
+        {
+          "course_name": "Open Elective / Project / Independent Study 2",
+          "course_code": "",
+          "credits": 4
+        }
+      ]
+    }
+  ]
+}

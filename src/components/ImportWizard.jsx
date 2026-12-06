@@ -194,6 +194,7 @@ const ImportWizard = ({ mode = 'page' }) => {
                         <div>
                             <h2 className="text-xl font-semibold">Review {chosen.title}</h2>
                             <p className="text-sm text-muted mt-1">Untick semesters or courses you don't need (electives you didn't take, for example).</p>
+                            {chosen.json.note && <p className="text-sm text-muted mt-1">{chosen.json.note}</p>}
                         </div>
                         <p className="text-sm text-muted tabular-nums">{pickedSummary.semesters} semesters · {pickedSummary.courses} courses selected</p>
                     </div>

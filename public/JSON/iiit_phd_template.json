@@ -1,0 +1,24 @@
+{
+  "template_name": "PhD",
+  "college": "IIIT Hyderabad",
+  "source": "https://iiit.ac.in/academic-regulations-for-phd-programmes/",
+  "note": "Coursework is 3 breadth + 3 depth courses chosen with your advisor, usually over 3-4 semesters. Semesters only; add your courses.",
+  "semesters": [
+    {
+      "name": "Semester 1",
+      "courses": []
+    },
+    {
+      "name": "Semester 2",
+      "courses": []
+    },
+    {
+      "name": "Semester 3",
+      "courses": []
+    },
+    {
+      "name": "Semester 4",
+      "courses": []
+    }
+  ]
+}

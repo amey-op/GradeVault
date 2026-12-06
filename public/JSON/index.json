@@ -1,12 +1,48 @@
 {
   "templates": [
-    { "file": "iiit_cse_template.json", "title": "CSE" },
-    { "file": "iiit_csd_template.json", "title": "CSD" },
-    { "file": "iiit_ece_template.json", "title": "ECE" },
-    { "file": "iiit_ecd_template.json", "title": "ECD" },
-    { "file": "iiit_cnd_template.json", "title": "CND" },
-    { "file": "iiit_cld_template.json", "title": "CLD" },
-    { "file": "iiit_chd_template.json", "title": "CHD" },
-    { "file": "iiit_cgd_template.json", "title": "CGD" }
+    {
+      "file": "iiit_cse_template.json",
+      "title": "CSE"
+    },
+    {
+      "file": "iiit_csd_template.json",
+      "title": "CSD"
+    },
+    {
+      "file": "iiit_ece_template.json",
+      "title": "ECE"
+    },
+    {
+      "file": "iiit_ecd_template.json",
+      "title": "ECD"
+    },
+    {
+      "file": "iiit_cnd_template.json",
+      "title": "CND"
+    },
+    {
+      "file": "iiit_cld_template.json",
+      "title": "CLD"
+    },
+    {
+      "file": "iiit_chd_template.json",
+      "title": "CHD"
+    },
+    {
+      "file": "iiit_cgd_template.json",
+      "title": "CGD"
+    },
+    {
+      "file": "iiit_mtech_cse_template.json",
+      "title": "M.TECH"
+    },
+    {
+      "file": "iiit_msr_template.json",
+      "title": "MS"
+    },
+    {
+      "file": "iiit_phd_template.json",
+      "title": "PHD"
+    }
   ]
 }
