@@ -1,0 +1,24 @@
+{
+  "template_name": "MS by Research",
+  "college": "IIIT Hyderabad",
+  "source": "https://iiit.ac.in/academic-regulations-for-ms-by-research-programmes/",
+  "note": "No prescribed coursework: at least 24 course credits and 24 thesis credits. Semesters only; add the courses you choose.",
+  "semesters": [
+    {
+      "name": "Semester 1",
+      "courses": []
+    },
+    {
+      "name": "Semester 2",
+      "courses": []
+    },
+    {
+      "name": "Semester 3",
+      "courses": []
+    },
+    {
+      "name": "Semester 4",
+      "courses": []
+    }
+  ]
+}

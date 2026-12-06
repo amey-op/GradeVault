@@ -141,7 +141,7 @@ const ImportWizard = ({ mode = 'page' }) => {
                 <div className="space-y-6 animate-fade-in">
                     <div>
                         <h2 className="text-xl font-semibold">Pick your program</h2>
-                        <p className="text-sm text-muted mt-1">Templates load every semester and course with the right credits. You can untick anything on the next step.</p>
+                        <p className="text-sm text-muted mt-1">IIIT Hyderabad programs. Each template loads every semester and course with the right credits, and you can untick anything on the next step.</p>
                     </div>
                     {templatesError && <p className="text-sm text-danger">{templatesError}</p>}
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -194,6 +194,7 @@ const ImportWizard = ({ mode = 'page' }) => {
                         <div>
                             <h2 className="text-xl font-semibold">Review {chosen.title}</h2>
                             <p className="text-sm text-muted mt-1">Untick semesters or courses you don't need (electives you didn't take, for example).</p>
+                            {chosen.json.note && <p className="text-sm text-muted mt-1">{chosen.json.note}</p>}
                         </div>
                         <p className="text-sm text-muted tabular-nums">{pickedSummary.semesters} semesters · {pickedSummary.courses} courses selected</p>
                     </div>
